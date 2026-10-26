@@ -1,5 +1,7 @@
 package com.dicoding.gunungkerinci.model
 
+import com.google.gson.annotations.SerializedName
+
 data class BookingDetailResponse(
     val success: Boolean,
     val message: String,
@@ -9,17 +11,17 @@ data class BookingDetailResponse(
 
 data class BookingDetailData(
     val id: String,
-    val id_user: Int,
-    val id_tiket: Int,
-    val tanggal_masuk: String,
-    val tanggal_keluar: String,
-    val total_hari: Int,
-    val gate_masuk: BookingDetailGate,
-    val gate_keluar: BookingDetailGate,
-    val status_booking: Int,
-    val total_pembayaran: Int,
-    val status_pembayaran: Int,
-    val dataStruk: String?,
+    @SerializedName("id_user") val userId: Int,
+    @SerializedName("id_tiket") val tiketId: Int,
+    @SerializedName("tanggal_masuk") val tanggalMasuk: String,
+    @SerializedName("tanggal_keluar") val tanggalKeluar: String,
+    @SerializedName("total_hari") val totalHari: Int,
+    @SerializedName("gate_masuk") val gateMasuk: BookingDetailGate,
+    @SerializedName("gate_keluar") val gateKeluar: BookingDetailGate,
+    @SerializedName("status_booking") val statusBooking: Int,
+    @SerializedName("total_pembayaran") val totalPembayaran: Int,
+    @SerializedName("status_pembayaran") val statusPembayaran: Int,
+    @SerializedName("data_struk") val dataStruk: String?,
     val gktiket: BookingDetailJenisTiket?,
     val pendakis: List<BookingDetailPendaki>,
     val destinasi: BookingDestination,
@@ -29,8 +31,8 @@ data class BookingDetailData(
 
 data class BookingDetailPendaki(
     val id: String,
-    val booking_id: String,
-    val id_bio: String,
+    @SerializedName("booking_id") val bookingId: String,
+    @SerializedName("id_bio") val bioId: String,
     val usia: Int,
     val biodata: BookingDetailBiodata,
     val tagihan: Int? = null
@@ -39,12 +41,12 @@ data class BookingDetailPendaki(
 data class BookingDetailBiodata(
     val id: String,
     val nik: String?,
-    val first_name: String?,
-    val last_name: String?,
-    val no_hp: String?,
-    val no_hp_darurat: String?,
-    val jenis_kelamin: String?,
-    val tanggal_lahir: String?,
+    @SerializedName("first_name") val firstName: String?,
+    @SerializedName("last_name") val lastName: String?,
+    @SerializedName("no_hp") val noHp: String?,
+    @SerializedName("no_hp_darurat") val noHpDarurat: String?,
+    @SerializedName("jenis_kelamin") val jenisKelamin: String?,
+    @SerializedName("tanggal_lahir") val tanggalLahir: String?,
     val dataNegara: BookingDetailNegara?,
     val dataProvinsi: BookingDetailWilayah?,
     val dataKabupaten: BookingDetailWilayah?,
@@ -56,7 +58,7 @@ data class BookingDetailNegara(
     val name: String?,
     val flag: String?,
     val code: String?,
-    val dial_code: String?
+    @SerializedName("dial_code") val dialCode: String?
 )
 
 data class BookingDetailWilayah(
@@ -66,35 +68,35 @@ data class BookingDetailWilayah(
 
 data class BookingDetailJenisTiket(
     val id: Int,
-    val id_destinasi: Int?,
+    @SerializedName("id_destinasi") val destinasiId: Int?,
     val nama: String?,
-    val min_pendaki: Int?,
+    @SerializedName("min_pendaki") val minPendaki: Int?,
     val penugasan: String?,
     val keterangan: String?,
-    val tiket_pendaki: List<BookingDetailTiketPendaki>?
+    @SerializedName("tiket_pendaki") val tiketPendaki: List<BookingDetailTiketPendaki>?
 )
 
 data class BookingDetailTiketPendaki(
     val id: Int,
-    val id_paket_tiket: Int?,
-    val kategori_pendaki: String?,
-    val harga_masuk_wk: Int?,
-    val harga_masuk_wd: Int?,
-    val harga_kemah: Int?,
-    val harga_traking: Int?,
-    val harga_ansuransi: Int?,
-    val masa_ansuransi: Int?
+    @SerializedName("id_paket_tiket") val paketTiketId: Int?,
+    @SerializedName("kategori_pendaki") val kategoriPendaki: String?,
+    @SerializedName("harga_masuk_wk") val hargaMasukWk: Int?,
+    @SerializedName("harga_masuk_wd") val hargaMasukWd: Int?,
+    @SerializedName("harga_kemah") val hargaKemah: Int?,
+    @SerializedName("harga_traking") val hargaTraking: Int?,
+    @SerializedName("harga_ansuransi") val hargaAnsuransi: Int?,
+    @SerializedName("masa_ansuransi") val masaAnsuransi: Int?
 )
 
 data class BookingDetailGate(
     val id: Int,
     val nama: String,
     val status: Int?,
-    val id_destinasi: Int?,
-    val max_pendaki_hari: Int?,
-    val min_pendaki_booking: Int?,
+    @SerializedName("id_destinasi") val destinasiId: Int?,
+    @SerializedName("max_pendaki_hari") val maxPendakiHari: Int?,
+    @SerializedName("min_pendaki_booking") val minPendakiBooking: Int?,
     val lokasi: String?,
-    val lokasi_maps: String?,
+    @SerializedName("lokasi_maps") val lokasiMaps: String?,
     val detail: String?
 )
 
@@ -106,11 +108,11 @@ data class BookingDestination(
 
 data class PembayaranData(
     val id: String,
-    val id_booking: String,
+    @SerializedName("id_booking") val bookingId: String,
     val amount: String?,
     val status: String?,
-    val payment_method: String?,
-    val bukti_pembayaran: String?,
+    @SerializedName("payment_method") val paymentMethod: String?,
+    @SerializedName("bukti_pembayaran") val buktiPembayaran: String?,
     val deadline: String?,
     val keterangan: String?
 )

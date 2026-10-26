@@ -6,10 +6,12 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
+import com.dicoding.gunungkerinci.R
 
 /** Pemutar milik service: tidak bergantung pada lifecycle layar/popup. */
 internal class WarningAlarmAudio(private val context: Context) {
@@ -47,29 +49,7 @@ internal class WarningAlarmAudio(private val context: Context) {
         }
         if (focus == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             hasFocus = true
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            if (uri != null) {
-                val audio = MediaPlayer()
-                player = audio
-                runCatching {
-                    audio.setAudioAttributes(attributes)
-                    audio.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
-                    audio.setDataSource(context, uri)
-                    audio.isLooping = true
-                    audio.setOnPreparedListener {
-                        if (player === it) {
-                            prepared = true
-                            if (hasFocus) it.start()
-                        }
-                    }
-                    audio.setOnErrorListener { media, _, _ ->
-                        if (player === media) { media.release(); player = null; prepared = false }
-                        true
-                    }
-                    audio.prepareAsync()
-                }.onFailure { audio.release(); player = null; prepared = false }
-            }
+            playLocalSiren()
         }
         if (vibrator?.hasVibrator() == true) {
             val pattern = longArrayOf(0, 700, 350, 700, 1200)
@@ -78,6 +58,50 @@ internal class WarningAlarmAudio(private val context: Context) {
                 @Suppress("DEPRECATION")
                 vibrator.vibrate(pattern, 0, attributes)
             }
+        }
+    }
+
+    /** Sirene lokal: pola naik–turun yang diulang tanpa bergantung suara bawaan perangkat. */
+    private fun playLocalSiren() {
+        val uri = Uri.parse("android.resource://${context.packageName}/${R.raw.emergency_siren}")
+        play(uri, fallbackOnError = true)
+    }
+
+    private fun playDefaultAlarm() {
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        if (uri != null) play(uri, fallbackOnError = false)
+    }
+
+    private fun play(uri: Uri, fallbackOnError: Boolean) {
+        val audio = MediaPlayer()
+        player = audio
+        runCatching {
+            audio.setAudioAttributes(attributes)
+            audio.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
+            audio.setDataSource(context, uri)
+            audio.isLooping = true
+            audio.setOnPreparedListener {
+                if (player === it) {
+                    prepared = true
+                    if (hasFocus) it.start()
+                }
+            }
+            audio.setOnErrorListener { media, _, _ ->
+                if (player === media) {
+                    prepared = false
+                    player = null
+                    runCatching { media.release() }
+                    if (fallbackOnError) playDefaultAlarm()
+                }
+                true
+            }
+            audio.prepareAsync()
+        }.onFailure {
+            prepared = false
+            if (player === audio) player = null
+            runCatching { audio.release() }
+            if (fallbackOnError) playDefaultAlarm()
         }
     }
 

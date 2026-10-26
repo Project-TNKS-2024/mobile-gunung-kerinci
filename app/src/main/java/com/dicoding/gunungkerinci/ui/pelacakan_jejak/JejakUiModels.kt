@@ -33,7 +33,8 @@ internal data class JejakDayUi(
     val title: String,
     val date: String,
     val selected: Boolean,
-    val isoDate: String = ""
+    val isoDate: String = "",
+    val isAll: Boolean = false
 )
 
 internal data class JejakCheckpointUi(
@@ -48,8 +49,9 @@ internal data class JejakCheckpointUi(
     val memberNames: List<String> = emptyList(),
     /** Contoh: "checkpoint pada 10:30 wib". Null kalau pos belum di-check-in. */
     val checkedAtLabel: String? = null,
+    /** Tanggal absen ("23 Okt 2026"), hanya untuk kunjungan yang sudah tercatat. */
+    val checkedDateLabel: String? = null,
     val timelineDate: String? = null,
-    val estimateIsDummy: Boolean = false,
     /** Identitas kunjungan unik "naik:8" / "turun:8" (v2). */
     val visitKey: String? = null,
     /** Fase kunjungan (v2): "naik"/"turun". */
@@ -61,10 +63,23 @@ internal data class JejakCheckpointUi(
     /** Durasi segmen keluar yang telah dinormalisasi arah itinerary (v2). */
     val estimatedTimeToNextMinutes: Int? = null,
     /** Durasi masuk menuju kunjungan ini dari segmen sebelumnya. */
-    val travelMinutesFromPrevious: Int? = null
+    val travelMinutesFromPrevious: Int? = null,
+    /**
+     * Label "Berikutnya" terpisah dari warna: kunjungan setelah posisi terjauh
+     * yang tercatat. Warna kartu tetap mengikuti [state].
+     */
+    val isNext: Boolean = false
 )
 
-internal enum class CheckpointState { Completed, Current, Upcoming }
+/**
+ * Warna status kunjungan:
+ *  - [Completed] hijau (sudah check-in),
+ *  - [Skipped] merah (dilewati, ada check-in lebih jauh),
+ *  - [Upcoming] abu-abu (belum check-in dan masih di depan).
+ *
+ * "Berikutnya" bukan state warna — lihat [JejakCheckpointUi.isNext].
+ */
+internal enum class CheckpointState { Completed, Skipped, Upcoming }
 
 /**
  * Status gerbang (gate) check-in GPS — penegakan aturan keselamatan:
@@ -111,7 +126,8 @@ internal data class JejakMemberUi(
     val pending: Boolean = false,
     val isLeader: Boolean = false,
     val trackingPhase: String? = null,
-    val note: String = ""
+    val note: String = "",
+    val checkedAt: String? = null
 )
 
 /**

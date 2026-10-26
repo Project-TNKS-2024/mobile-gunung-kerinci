@@ -111,7 +111,7 @@ class TiketFragment : Fragment() {
 
                 if (!isAdded || _binding == null) return@launch
 
-                myUserId = idResult.getOrNull()?.body()?.data?.id_user
+                myUserId = idResult.getOrNull()?.body()?.data?.userId
 
                 val listBody = listResult.getOrNull()?.body()
                 if (listResult.isFailure || listBody == null) {

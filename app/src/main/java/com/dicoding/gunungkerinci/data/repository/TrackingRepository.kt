@@ -4,10 +4,12 @@ import com.dicoding.gunungkerinci.data.local.checkpoint.CheckpointLogDao
 import com.dicoding.gunungkerinci.data.local.checkpoint.CheckpointLogEntity
 import com.dicoding.gunungkerinci.data.local.checkpoint.TrackingPostDao
 import com.dicoding.gunungkerinci.data.local.checkpoint.TrackingPostEntity
-import com.dicoding.gunungkerinci.data.local.checkpoint.checkpointLocalId
+import com.dicoding.gunungkerinci.data.local.checkpoint.checkpointId
 import com.dicoding.gunungkerinci.model.TrackingPhase
 import com.dicoding.gunungkerinci.model.TrackingPost
 import com.dicoding.gunungkerinci.network.ApiService
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 class TrackingRepository(
     private val api: ApiService,
@@ -63,6 +65,9 @@ class TrackingRepository(
         return checkpointLogDao?.getByBooking(bookingId).orEmpty()
     }
 
+    fun observeCheckpointLogs(bookingId: String): Flow<List<CheckpointLogEntity>> =
+        checkpointLogDao?.observeByBooking(bookingId) ?: flowOf(emptyList())
+
     /** Simpan ID log yang dikembalikan server supaya kehadiran bisa dibatalkan nanti. */
     suspend fun saveServerLogId(
         bookingId: String,
@@ -76,11 +81,11 @@ class TrackingRepository(
         checkedAt: Long = System.currentTimeMillis()
     ) {
         if (checkpointLogDao == null) return
-        val localId = checkpointLocalId(bookingId, pendakiId, postId, phase)
+        val id = checkpointId(bookingId, pendakiId, postId, phase)
         val existing = checkpointLogDao.getLog(bookingId, pendakiId, postId, phase)
         checkpointLogDao.upsert(
             CheckpointLogEntity(
-                localId = localId,
+                id = id,
                 serverId = serverId,
                 bookingId = bookingId,
                 pendakiId = pendakiId,
@@ -137,8 +142,8 @@ class TrackingRepository(
         return TrackingPostEntity(
             id = id,
             gateId = gateId,
-            name = nama,
-            order = urutan,
+            nama = nama,
+            urutan = urutan,
             latitude = latitude.toDoubleOrNull() ?: 0.0,
             longitude = longitude.toDoubleOrNull() ?: 0.0,
             altitude = altitude?.toDouble(),
@@ -146,33 +151,37 @@ class TrackingRepository(
             qrCodeValue = null,
             status = "active",
             estimatedTimeMinutes = estimatedTimeMinutes,
-            infoIsDummy = infoIsDummy,
             temperatureC = temperatureC,
             distanceToSummitM = distanceToSummitM,
             distanceToNextM = distanceToNextM,
             mapImageUrl = mapImageUrl,
             isSummit = isSummit,
-            estimatedDescentTimeMinutes = estimatedDescentTimeMinutes
+            estimatedDescentTimeMinutes = estimatedDescentTimeMinutes,
+            mountainStatus = mountainStatus,
+            waterSourceStatus = waterSourceStatus,
+            campingStatus = campingStatus
         )
     }
 
     private fun TrackingPostEntity.toModel(): TrackingPost {
         return TrackingPost(
             id = id,
-            nama = name,
-            urutan = order,
+            nama = nama,
+            urutan = urutan,
             latitude = latitude.toString(),
             longitude = longitude.toString(),
             altitude = altitude?.toInt(),
             radiusMeter = radiusMeter.toInt(),
             estimatedTimeMinutes = estimatedTimeMinutes,
-            infoIsDummy = infoIsDummy,
             temperatureC = temperatureC,
             distanceToSummitM = distanceToSummitM,
             distanceToNextM = distanceToNextM,
             mapImageUrl = mapImageUrl,
             isSummit = isSummit,
-            estimatedDescentTimeMinutes = estimatedDescentTimeMinutes
+            estimatedDescentTimeMinutes = estimatedDescentTimeMinutes,
+            mountainStatus = mountainStatus,
+            waterSourceStatus = waterSourceStatus,
+            campingStatus = campingStatus
         )
     }
 }

@@ -1,5 +1,7 @@
 package com.dicoding.gunungkerinci.model
 
+import com.google.gson.annotations.SerializedName
+
 data class PaketTiketResponse(
     val success: Boolean,
     val message: String,
@@ -20,19 +22,19 @@ data class PaketTiket(
     val id: Int,
     val nama: String,
     val keterangan: String,
-    val min_pendaki: Int,
-    val max_pendaki: Int,
-    val tiket_pendaki: List<TiketPendaki>
+    @SerializedName("min_pendaki") val minPendaki: Int,
+    @SerializedName("max_pendaki") val maxPendaki: Int,
+    @SerializedName("tiket_pendaki") val tiketPendaki: List<TiketPendaki>
 )
 
 data class TiketPendaki(
     val id: Int,
-    val id_paket_tiket: Int,
-    val kategori_pendaki: String,
-    val harga_masuk_wk: Int,
-    val harga_masuk_wd: Int,
-    val harga_kemah: Int,
-    val harga_traking: Int,
-    val harga_ansuransi: Int,
-    val masa_ansuransi: Int
+    @SerializedName("id_paket_tiket") val paketTiketId: Int,
+    @SerializedName("kategori_pendaki") val kategoriPendaki: String,
+    @SerializedName("harga_masuk_wk") val hargaMasukWk: Int,
+    @SerializedName("harga_masuk_wd") val hargaMasukWd: Int,
+    @SerializedName("harga_kemah") val hargaKemah: Int,
+    @SerializedName("harga_traking") val hargaTraking: Int,
+    @SerializedName("harga_ansuransi") val hargaAnsuransi: Int,
+    @SerializedName("masa_ansuransi") val masaAnsuransi: Int
 )

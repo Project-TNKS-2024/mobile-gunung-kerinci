@@ -11,11 +11,17 @@ import java.util.UUID
 /** Kirim sinyal SOS dan cek SOS yang sedang aktif. */
 internal class SosRepository(
     private val api: ApiService,
-    private val pendingSosDao: PendingSosDao? = null
+    private val pendingSosDao: PendingSosDao? = null,
+    private val sessions: SosSessionStore? = null
 ) {
 
-    fun observeLatestPending(): kotlinx.coroutines.flow.Flow<PendingSosEntity?> =
-        pendingSosDao?.observeLatest() ?: kotlinx.coroutines.flow.flowOf(null)
+    fun observeLatestPending(ownerKey: String): kotlinx.coroutines.flow.Flow<PendingSosEntity?> =
+        pendingSosDao?.observeLatest(ownerKey) ?: kotlinx.coroutines.flow.flowOf(null)
+
+    suspend fun resolveOwner(token: String): String? = sessions?.resolveOwner(token, api)
+    fun cachedOwner(token: String): String? = sessions?.cachedOwner(token)
+    fun cachedActive(token: String): SosActiveData? = sessions?.active(token)
+    fun isCurrentSession(token: String): Boolean = sessions?.isCurrent(token) ?: false
 
     suspend fun trigger(
         token: String,
@@ -24,6 +30,8 @@ internal class SosRepository(
         severity: String,
         message: String?
     ): Result<SosTriggerData> = runCatching {
+        sessions?.resolveOwner(token, api)
+        check(sessions == null || sessions.isCurrent(token)) { "Akun telah berubah. Buka kembali SOS." }
         val response = api.triggerSos(
             bearerOf(token),
             SosTriggerRequest(
@@ -36,6 +44,8 @@ internal class SosRepository(
         )
         val body = response.body()
         if (response.isSuccessful && body?.success == true && body.data != null) {
+            sessions?.saveActive(token, SosActiveData(body.data.sosId, severity, message, body.data.status,
+                latitude, longitude, body.data.createdAt))
             body.data
         } else {
             if (response.code() == HTTP_TOO_MANY_REQUESTS) {
@@ -48,17 +58,22 @@ internal class SosRepository(
     }
 
     suspend fun getActive(token: String): Result<SosActiveData?> = runCatching {
+        sessions?.resolveOwner(token, api)
+        check(sessions == null || sessions.isCurrent(token)) { "Akun telah berubah. Buka kembali SOS." }
         val response = api.getActiveSos(bearerOf(token))
         val body = response.body()
         if (response.isSuccessful && body?.success == true) {
+            sessions?.saveActive(token, body.data)
             body.data
         } else {
+            if (response.code() in listOf(401, 403, 404)) sessions?.saveActive(token, null)
             throw Exception(body?.message ?: messageFor(response.code()))
         }
     }
 
     /** Simpan SOS ke antrean lokal saat tidak ada jaringan. */
     suspend fun savePendingSos(
+        token: String,
         latitude: Double,
         longitude: Double,
         severity: String,
@@ -66,15 +81,17 @@ internal class SosRepository(
         createdAt: Long = System.currentTimeMillis()
     ): Boolean {
         val dao = pendingSosDao ?: return false
+        val owner = sessions?.cachedOwner(token) ?: return false
         return runCatching {
             dao.upsert(
                 PendingSosEntity(
-                    localId = UUID.randomUUID().toString(),
+                    id = UUID.randomUUID().toString(),
                     latitude = latitude,
                     longitude = longitude,
                     severity = severity.lowercase(),
                     message = message,
-                    createdAt = createdAt
+                    createdAt = createdAt,
+                    ownerKey = owner
                 )
             )
             true

@@ -187,9 +187,9 @@ class TiketFormDataPendakiActivity : AppCompatActivity() {
                             "EDIT_PENDAKI",
                             "INDEX=$index | " +
                                     "id=${pendaki.id} | " +
-                                    "id_bio=${pendaki.id_bio} | " +
-                                    "nama=${pendaki.biodata.first_name} ${pendaki.biodata.last_name} | " +
-                                    "darurat=${pendaki.biodata.no_hp_darurat}"
+                                    "id_bio=${pendaki.bioId} | " +
+                                    "nama=${pendaki.biodata.firstName} ${pendaki.biodata.lastName} | " +
+                                    "darurat=${pendaki.biodata.noHpDarurat}"
                         )
 
                         //Jangan melebihi jumlah slot booking
@@ -202,16 +202,16 @@ class TiketFormDataPendakiActivity : AppCompatActivity() {
                         dataFormPendaki[index] =
                             DataFormPendakiSementara(
                                 idPendaki = pendaki.id,
-                                kodeBio = pendaki.id_bio,
-                                idPendakiInput = pendaki.id_bio,
-                                namaDepan = biodata.first_name.orEmpty(),
-                                namaBelakang = biodata.last_name.orEmpty(),
+                                kodeBio = pendaki.bioId,
+                                idPendakiInput = pendaki.bioId,
+                                namaDepan = biodata.firstName.orEmpty(),
+                                namaBelakang = biodata.lastName.orEmpty(),
                                 negara = biodata.dataNegara?.name.orEmpty(),
-                                tanggalLahir = biodata.tanggal_lahir?.substringBefore("T").orEmpty(),
+                                tanggalLahir = biodata.tanggalLahir?.substringBefore("T").orEmpty(),
                                 usia = pendaki.usia.toString(),
-                                noTelepon = biodata.no_hp.orEmpty(),
+                                noTelepon = biodata.noHp.orEmpty(),
                                 noHpDarurat = if (formulirSudahDisimpan()) {
-                                    biodata.no_hp_darurat.orEmpty()
+                                    biodata.noHpDarurat.orEmpty()
                                 } else {
                                     ""
                                 },
@@ -492,19 +492,19 @@ class TiketFormDataPendakiActivity : AppCompatActivity() {
             try {
                 val formulir = dataFormPendaki.map { data ->
                     FormulirItem(
-                        id_pendaki = data.idPendaki,
-                        kode_bio = data.kodeBio,
-                        no_hp_darurat = data.noHpDarurat
+                        pendakiId = data.idPendaki,
+                        kodeBio = data.kodeBio,
+                        noHpDarurat = data.noHpDarurat
                     )
                 }
 
                 val request = SimpanFormulirRequest(
-                    id_booking = bookingId,
+                    bookingId = bookingId,
                     action = "save",
                     formulir = formulir,
 
                     // Barang bawaan belum diproses di halaman ini
-                    barang_bawaan = emptyList()
+                    barangBawaan = emptyList()
                 )
 
                 val response = ApiConfig
@@ -727,7 +727,7 @@ class TiketFormDataPendakiActivity : AppCompatActivity() {
 
                 if (body?.success == true) {
                     val pendaki = body.data.booking.pendakis.find {
-                        it.id_bio == code
+                        it.bioId == code
                     }
 
                     if (pendaki != null) {
@@ -770,7 +770,7 @@ class TiketFormDataPendakiActivity : AppCompatActivity() {
             "SEBELUM isiDataPendaki | " +
                     "Pendaki=$nomorPendaki | " +
                     "modeEdit=$modeEdit | " +
-                    "daruratBackend=${biodata.no_hp_darurat}"
+                    "daruratBackend=${biodata.noHpDarurat}"
         )
 
         // =====================================
@@ -778,17 +778,17 @@ class TiketFormDataPendakiActivity : AppCompatActivity() {
         // =====================================
         dataFormPendaki[index] = DataFormPendakiSementara(
             idPendaki = pendaki.id,
-            kodeBio = pendaki.id_bio,
-            idPendakiInput = pendaki.id_bio,
-            namaDepan = biodata.first_name.orEmpty(),
-            namaBelakang = biodata.last_name.orEmpty(),
+            kodeBio = pendaki.bioId,
+            idPendakiInput = pendaki.bioId,
+            namaDepan = biodata.firstName.orEmpty(),
+            namaBelakang = biodata.lastName.orEmpty(),
             negara = biodata.dataNegara?.name.orEmpty(),
-            tanggalLahir = biodata.tanggal_lahir?.substringBefore("T").orEmpty(),
+            tanggalLahir = biodata.tanggalLahir?.substringBefore("T").orEmpty(),
             usia = pendaki.usia.toString(),
-            noTelepon = biodata.no_hp.orEmpty(),
+            noTelepon = biodata.noHp.orEmpty(),
             noHpDarurat =
                 if (
-                    dataFormPendaki[index].kodeBio == pendaki.id_bio
+                    dataFormPendaki[index].kodeBio == pendaki.bioId
                 ) {
                     dataFormPendaki[index].noHpDarurat
                 } else {
@@ -822,8 +822,8 @@ class TiketFormDataPendakiActivity : AppCompatActivity() {
             "HASIL_CARI_PENDAKI",
             "Pendaki $nomorPendaki berhasil ditemukan | " +
                     "id=${pendaki.id} | " +
-                    "kodeBio=${pendaki.id_bio} | " +
-                    "darurat=${biodata.no_hp_darurat}"
+                    "kodeBio=${pendaki.bioId} | " +
+                    "darurat=${biodata.noHpDarurat}"
         )
     }
 

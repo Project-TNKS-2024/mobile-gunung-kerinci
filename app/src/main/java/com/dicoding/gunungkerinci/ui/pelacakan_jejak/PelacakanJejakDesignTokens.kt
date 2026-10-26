@@ -9,6 +9,8 @@ internal val JejakYellow = Color(0xFFFBC433)
 internal val JejakYellowDark = Color(0xFF8A6100)
 internal val JejakGreen = Color(0xFF4CB050)
 internal val JejakDarkGreen = Color(0xFF265828)
+/** Merah khusus status "dilewati" — peringatan, bukan larangan melanjutkan. */
+internal val JejakDanger = Color(0xFFD64545)
 internal val JejakWhite = Color(0xFFFFFFFF)
 internal val JejakBackground = Color(0xFFFAFAFA)
 internal val JejakBorder = Color(0xFFD9D9D9)

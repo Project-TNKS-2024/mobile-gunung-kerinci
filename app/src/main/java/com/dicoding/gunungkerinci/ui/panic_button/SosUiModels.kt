@@ -27,6 +27,7 @@ internal data class SosChatUiState(
     val messages: List<SosChatMessage> = emptyList(),
     val queuedMessages: List<QueuedChatUi> = emptyList(),
     val queuedInfo: String? = null,
+    val sessionInfo: String? = null,
     val isLoading: Boolean = false,
     val isSending: Boolean = false,
     /** Chat hanya bisa dikirim kalau server punya SOS aktif. */
@@ -36,15 +37,22 @@ internal data class SosChatUiState(
 
 /** Pesan chat yang menunggu dikirim, tampil sebagai bubble pending. */
 internal data class QueuedChatUi(
-    val localId: String,
+    val id: String,
     val content: String?,
     val isImage: Boolean,
     val imagePath: String?,
-    val timeLabel: String
+    val timeLabel: String,
+    val rejected: Boolean = false,
+    val rejectionReason: String? = null
 )
 
 /** State layar laporan bencana. */
 internal data class DisasterReportUiState(
+    val isLocating: Boolean = false,
+    val location: android.location.Location? = null,
+    val locationError: String? = null,
+    val savedReportId: String? = null,
+    val localReports: List<com.dicoding.gunungkerinci.data.local.disaster.PendingDisasterReportEntity> = emptyList(),
     val isPreparingAttachment: Boolean = false,
     val isSending: Boolean = false,
     val successMessage: String? = null,

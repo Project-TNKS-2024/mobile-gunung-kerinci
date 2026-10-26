@@ -203,11 +203,11 @@ class ProfileDataPribadiActivity : AppCompatActivity() {
         val emailFinal = data.email ?: getEmailLogin()
         binding.emailEditText.setText(emailFinal)
 
-        binding.namdepEditText.setText(data.first_name)
-        binding.nambelEditText.setText(data.last_name)
+        binding.namdepEditText.setText(data.firstName)
+        binding.nambelEditText.setText(data.lastName)
 
         // Restore country selection
-        selectedCountry = data.dataNegara?.let { Country(it.name ?: "", it.flag ?: "", it.code ?: "", it.dial_code ?: "") }
+        selectedCountry = data.dataNegara?.let { Country(it.name ?: "", it.flag ?: "", it.code ?: "", it.dialCode ?: "") }
         binding.wargaEditText.setText(data.dataNegara?.let { "${it.flag} ${it.name}" }, false)
 
         // Show/hide address layout based on nationality
@@ -229,37 +229,37 @@ class ProfileDataPribadiActivity : AppCompatActivity() {
             binding.layoutAlamat.visibility = View.GONE
         }
 
-        binding.lahirEditText.setText(data.tanggal_lahir?.take(10))
+        binding.lahirEditText.setText(data.tanggalLahir?.take(10))
         binding.identitasEditText.setText(data.nik)
-        existingIdentityAttachment = data.lampiran_identitas
+        existingIdentityAttachment = data.lampiranIdentitas
 
         // Parse phone: strip country code, set local number
-        val rawPhone = data.no_hp ?: ""
+        val rawPhone = data.noHp ?: ""
         val spaceIdx = rawPhone.indexOf(' ')
         if (spaceIdx != -1) {
             binding.inputTelepon.setText(rawPhone.substring(spaceIdx + 1).trim())
         } else {
             binding.inputTelepon.setText(rawPhone)
         }
-        data.dataNegara?.dial_code?.replace("+", "")?.let { code ->
+        data.dataNegara?.dialCode?.replace("+", "")?.let { code ->
             try {
                 binding.ccp.setCountryForPhoneCode(code.toInt())
             } catch (e: Exception) {
                 Log.e("PHONE_DEBUG", "Kode negara tidak valid: $code")
             }
         }
-        if (data.dataNegara?.dial_code.isNullOrEmpty()) {
+        if (data.dataNegara?.dialCode.isNullOrEmpty()) {
             binding.ccp.setCountryForPhoneCode(62) // default Indonesia
         }
 
-        if (data.jenis_kelamin?.lowercase() == "l") {
+        if (data.jenisKelamin?.lowercase() == "l") {
             binding.radioPria.isChecked = true
         } else {
             binding.radioWanita.isChecked = true
         }
 
-        if (!data.lampiran_identitas.isNullOrEmpty()) {
-            binding.tvNamaFile.text = data.lampiran_identitas
+        if (!data.lampiranIdentitas.isNullOrEmpty()) {
+            binding.tvNamaFile.text = data.lampiranIdentitas
             binding.suksesUp.visibility = View.VISIBLE
         } else {
             binding.tvNamaFile.text = "file_anda.png"

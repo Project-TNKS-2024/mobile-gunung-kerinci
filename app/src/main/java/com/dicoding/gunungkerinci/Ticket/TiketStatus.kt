@@ -2,6 +2,7 @@ package com.dicoding.gunungkerinci.Ticket
 
 import com.dicoding.gunungkerinci.model.MyTiketItem
 import com.dicoding.gunungkerinci.model.OverstaySummary
+import com.dicoding.gunungkerinci.ui.pelacakan_jejak.JejakTimelineMapper
 
 /**
  * Fungsi murni pemilihan state/tab dan label status untuk daftar tiket.
@@ -14,18 +15,38 @@ object TiketStatus {
 
     fun isTicket(status: Int?): Boolean = status != null && status in 4..8
 
-    fun cardLabel(item: MyTiketItem): String = when {
-        item.statusBooking == 9 || (item.statusBooking == 3 && item.canContinue == false) -> "Dibatalkan"
+    fun cardLabel(item: MyTiketItem, today: String = JejakTimelineMapper.today()): String = when {
+        item.statusBooking == 9 -> "Dibatalkan"
         item.statusBooking in 0..2 -> "Selesaikan Pendaftaran"
         item.statusBooking == 3 -> "Menunggu Pembayaran"
-        item.statusBooking in 4..6 -> "Aktif"
-        item.statusBooking in 7..8 -> "Selesai"
+        item.statusBooking in 7..8 -> if (isLateCheckout(item)) "Selesai tapi telat" else "Selesai"
+        item.statusBooking == 6 -> if (isPastScheduledExit(item, today)) "Belum check-out" else "Check-in"
+        item.statusBooking in 4..5 -> "Aktif"
         else -> "Status belum tersedia"
     }
 
     /**
+     * Keterlambatan berasal dari waktu check-out aktual dan ringkasan overstay
+     * backend, bukan dari status pembayaran biaya tambahan.
+     */
+    private fun isLateCheckout(item: MyTiketItem): Boolean =
+        item.overstay?.pendakis.orEmpty().any { member ->
+            (member.overdueDays ?: 0) > 0 ||
+                member.actualCheckoutAt?.take(10)?.let { checkout ->
+                    val scheduled = (member.scheduledExitDate ?: item.tanggalKeluar)?.take(10)
+                    scheduled != null && checkout > scheduled
+                } == true
+        }
+
+    private fun isPastScheduledExit(item: MyTiketItem, today: String): Boolean {
+        if ((item.overstay?.team?.overdueActiveCount ?: 0) > 0) return true
+        val scheduled = item.tanggalKeluar?.take(10) ?: return false
+        return today > scheduled
+    }
+
+    /**
      * Label tambahan (overstay) untuk kartu tiket.
-     * - masih ada pendaki lewat jadwal turun → "Lewat jadwal turun";
+     * - masih ada pendaki melewati durasi tiket → "Durasi tiket telah berakhir";
      * - ada tagihan final belum lunas → "Biaya tambahan belum dibayar";
      * - ada biaya menunggu pemeriksaan petugas (needs_review) → label tersendiri.
      * Kedua kondisi dapat muncul bersamaan; tidak saling menyembunyikan.
@@ -34,7 +55,7 @@ object TiketStatus {
         if (os == null) return emptyList()
         val team = os.team
         val labels = mutableListOf<String>()
-        if ((team?.overdueActiveCount ?: 0) > 0) labels += "Lewat jadwal turun"
+        if ((team?.overdueActiveCount ?: 0) > 0) labels += "Durasi tiket telah berakhir"
         if ((team?.unpaidFinalCount ?: 0) > 0) labels += "Biaya tambahan belum dibayar"
         if (os.pendakis.orEmpty().any { it.chargeStatus == "needs_review" }) {
             labels += "Biaya menunggu pemeriksaan petugas"

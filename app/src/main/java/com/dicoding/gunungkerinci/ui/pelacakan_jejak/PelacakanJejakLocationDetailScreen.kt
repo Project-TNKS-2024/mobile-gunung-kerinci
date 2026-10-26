@@ -16,9 +16,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -46,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +64,8 @@ internal fun PelacakanJejakLocationDetailScreen(
      * Kalau false, switch kehadiran anggota dinonaktifkan.
      */
     bisaUbahKehadiran: Boolean = false,
+    readOnly: Boolean = false,
+    historyMode: Boolean = false,
     /** Alasan switch dinonaktifkan, ditampilkan di bawah judul "Cek Anggota". */
     catatanKehadiran: String? = null,
     /** true selagi permintaan kehadiran anggota diproses — toggle dinonaktifkan. */
@@ -104,7 +109,10 @@ internal fun PelacakanJejakLocationDetailScreen(
         Spacer(Modifier.height(22.dp))
         SectionTitleLocal("Informasi Lokasi")
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             CompactInfoCard(R.drawable.jejak_icon_distance, detail.distanceToNextLabel, detail.distanceToNextValue, Modifier.weight(1f))
             CompactInfoCard(R.drawable.jejak_icon_avg_time, "Estimasi rata-rata", detail.averageEstimateValue, Modifier.weight(1f))
         }
@@ -120,10 +128,10 @@ internal fun PelacakanJejakLocationDetailScreen(
             distanceToSummitText = detail.distanceToSummitText
         )
         Spacer(Modifier.height(24.dp))
-        SectionTitleLocal("Cek Anggota")
+        SectionTitleLocal(if (historyMode) "Riwayat Anggota" else "Cek Anggota")
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Cek kelengkapan anggota tim anda, yang\nsampai bersama pada titik ini.",
+            text = if (historyMode) "Kehadiran anggota pada pos dan fase yang dipilih." else "Cek kelengkapan anggota tim anda, yang\nsampai bersama pada titik ini.",
             color = JejakTextSecondary,
             fontSize = 14.sp,
             lineHeight = 20.sp
@@ -148,23 +156,26 @@ internal fun PelacakanJejakLocationDetailScreen(
         } else {
             members.forEachIndexed { index, member ->
                 MemberCheckCard(
-                    name = member.name + when (member.trackingPhase) {
+                    historyMode = historyMode,
+                    checkedAt = member.checkedAt,
+                    name = member.name + when (if (historyMode) null else member.trackingPhase) {
                         "naik" -> " · Naik"
                         "turun" -> " · Turun"
                         else -> ""
                     },
                     isLeader = member.isLeader,
+                    initials = memberInitials(member.name),
                     avatarColor = avatarColorFor(member.name),
                     checked = member.checked,
                     pending = member.pending,
                     processing = isMarkingMember && processingMemberId == member.pendakiId,
-                    enabled = !isMarkingMember && member.pendakiId != myPendakiId &&
+                    enabled = !readOnly && !isMarkingMember && member.pendakiId != myPendakiId &&
                         (bisaUbahKehadiran || member.pending),
                     onToggle = { checked -> onMemberToggle(member.pendakiId, checked) },
                     noteKey = "$noteScopeKey:${member.pendakiId}",
                     note = member.note,
                     noteSaving = savingNoteKey == "$noteScopeKey:${member.pendakiId}",
-                    noteEditable = !isMarkingMember && (bisaUbahKehadiran || member.pendakiId == myPendakiId),
+                    noteEditable = !readOnly && !isMarkingMember && (bisaUbahKehadiran || member.pendakiId == myPendakiId),
                     noteError = noteError.takeIf { noteErrorKey == "$noteScopeKey:${member.pendakiId}" },
                     onNoteSave = { onMemberNoteSave(member.pendakiId, it) },
                 )
@@ -193,7 +204,7 @@ internal fun PelacakanJejakLocationDetailScreen(
         ) {
             Icon(painterResource(R.drawable.ic_jejak_arrow_right), contentDescription = null, tint = JejakWhite, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Lanjutkan Pendakian", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(if (historyMode) "Kembali ke Riwayat" else "Lanjutkan Pendakian", fontWeight = FontWeight.Bold, fontSize = 15.sp)
         }
         Spacer(Modifier.height(32.dp))
     }
@@ -279,7 +290,7 @@ private fun WelcomeCheckpointCard(
 
 @Composable
 private fun CompactInfoCard(iconRes: Int, label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier.height(76.dp), shape = RoundedCornerShape(16.dp), color = JejakWhite, border = BorderStroke(1.dp, JejakBorder)) {
+    Surface(modifier = modifier.heightIn(min = 76.dp).fillMaxHeight(), shape = RoundedCornerShape(16.dp), color = JejakWhite, border = BorderStroke(1.dp, JejakBorder)) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(
                 painter = painterResource(iconRes),
@@ -288,7 +299,7 @@ private fun CompactInfoCard(iconRes: Int, label: String, value: String, modifier
                 modifier = Modifier.size(30.dp)
             )
             Spacer(Modifier.width(8.dp))
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(label, color = JejakTextSecondary, fontSize = 10.sp, lineHeight = 13.sp)
                 Text(value, color = JejakTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
@@ -316,7 +327,10 @@ private fun LocationInfoGrid(
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.chunked(3).forEach { baris ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 baris.forEach { (label, value, icon) ->
                     InfoGridItem(label, value, icon, Modifier.weight(1f))
                 }
@@ -329,14 +343,14 @@ private fun LocationInfoGrid(
 @Composable
 private fun InfoGridItem(label: String, value: String, iconRes: Int, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier.height(74.dp),
+        modifier = modifier.heightIn(min = 74.dp).fillMaxHeight(),
         shape = RoundedCornerShape(14.dp),
         color = JejakWhite,
         border = BorderStroke(1.dp, JejakBorder)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -347,15 +361,15 @@ private fun InfoGridItem(label: String, value: String, iconRes: Int, modifier: M
                 tint = JejakBlue,
                 modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(8.dp))
-            Text(label, color = JejakTextSecondary, fontSize = 10.sp)
+            Spacer(Modifier.height(8.dp))
+            Text(label, color = JejakTextSecondary, fontSize = 10.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(2.dp))
             Text(
                 text = value,
                 color = JejakTextPrimary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 2
+                textAlign = TextAlign.Center
             )
         }
     }
@@ -363,8 +377,11 @@ private fun InfoGridItem(label: String, value: String, iconRes: Int, modifier: M
 
 @Composable
 private fun MemberCheckCard(
+    historyMode: Boolean = false,
+    checkedAt: String? = null,
     name: String,
     isLeader: Boolean,
+    initials: String,
     avatarColor: Color,
     checked: Boolean,
     pending: Boolean,
@@ -387,7 +404,7 @@ private fun MemberCheckCard(
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(52.dp).clip(CircleShape).background(avatarColor), contentAlignment = Alignment.Center) {
-                    Text(name.firstOrNull()?.toString() ?: "?", color = JejakWhite, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text(initials, color = JejakWhite, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -397,9 +414,17 @@ private fun MemberCheckCard(
                         Text("Ketua Pendaki", color = JejakBlue, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
                 }
-                MemberToggle(checked = checked, enabled = enabled, onCheckedChange = onToggle)
+                if (!historyMode) MemberToggle(checked = checked, enabled = enabled, onCheckedChange = onToggle)
             }
-            if (!checked) {
+            if (historyMode) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (checked) "Tercatat · ${com.dicoding.gunungkerinci.util.DateTimeFormat.apiWibLongDateTime(checkedAt) ?: "Waktu tidak tersedia"}"
+                    else "Tidak tercatat",
+                    color = JejakTextSecondary, fontSize = 13.sp
+                )
+                if (note.isNotBlank()) Text("Catatan: $note", color = JejakTextPrimary, fontSize = 13.sp)
+            } else if (!checked) {
                 Spacer(Modifier.height(12.dp))
                 BasicTextField(
                     value = noteDraft,

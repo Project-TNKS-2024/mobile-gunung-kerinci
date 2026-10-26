@@ -28,6 +28,19 @@ data class CheckpointV2Data(
     @SerializedName("distance_from_post") val distanceFromPost: Double? = null
 )
 
+/** Reject a successful response belonging to a different hiker, visit or event. */
+internal fun CheckpointV2Data.requireIdentity(
+    expectedPendakiId: String?, expectedPostId: Int?, expectedPhase: String, expectedEventId: String
+): CheckpointV2Data {
+    if ((expectedPendakiId != null && pendakiId != expectedPendakiId) ||
+        (expectedPostId != null && post.id != expectedPostId) || phase != expectedPhase ||
+        clientEventId != expectedEventId) {
+        throw CheckpointApiException("CHECKPOINT_IDENTITY_MISMATCH",
+            "Hasil absen tidak sesuai tiket atau pos yang dibuka. Muat ulang progres dan coba kembali.")
+    }
+    return this
+}
+
 /** Kode kesalahan mesin dari backend, mis. `DESCENT_REQUIRES_SUMMIT`. */
 data class CheckpointV2Error(
     @SerializedName("code") val code: String? = null,

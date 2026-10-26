@@ -1,5 +1,7 @@
 package com.dicoding.gunungkerinci.model
 
+import com.google.gson.annotations.SerializedName
+
 data class TambahPendakiResponse (
     val success: Boolean,
     val message: String,
@@ -8,9 +10,9 @@ data class TambahPendakiResponse (
 
 data class PendakiTambahData(
     val id: String,
-    val booking_id: String,
+    @SerializedName("booking_id") val bookingId: String,
     val tagihan: Int,
-    val id_bio: String,
+    @SerializedName("id_bio") val bioId: String,
     val usia: Int,
-    val lampiran_surat_izin_ortu: String?
+    @SerializedName("lampiran_surat_izin_ortu") val lampiranSuratIzinOrtu: String?
 )

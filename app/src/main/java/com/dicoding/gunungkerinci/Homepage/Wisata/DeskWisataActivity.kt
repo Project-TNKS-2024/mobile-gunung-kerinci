@@ -150,7 +150,7 @@ class DeskWisataActivity : AppCompatActivity() {
                     }
 
                     val imageUrls =
-                        destinasi.gambar_destinasi.map {
+                        destinasi.gambarDestinasi.map {
 
                             "https://tnks.satriabahari.my.id/${it.src}"
 

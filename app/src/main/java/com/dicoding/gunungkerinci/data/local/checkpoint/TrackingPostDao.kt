@@ -8,7 +8,7 @@ import androidx.room.Transaction
 
 @Dao
 interface TrackingPostDao {
-    @Query("DELETE FROM tracking_posts WHERE gateId = :gateId AND id NOT IN (:ids)")
+    @Query("DELETE FROM tracking_posts WHERE id_gate = :gateId AND id NOT IN (:ids)")
     suspend fun deleteMissing(gateId: Int, ids: List<Int>)
 
     @Transaction
@@ -20,12 +20,12 @@ interface TrackingPostDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(posts: List<TrackingPostEntity>)
 
-    @Query("SELECT * FROM tracking_posts WHERE gateId = :gateId ORDER BY `order` ASC")
+    @Query("SELECT * FROM tracking_posts WHERE id_gate = :gateId ORDER BY `urutan` ASC")
     suspend fun getByGate(gateId: Int): List<TrackingPostEntity>
 
-    @Query("SELECT * FROM tracking_posts WHERE qrCodeValue = :qrCodeValue LIMIT 1")
+    @Query("SELECT * FROM tracking_posts WHERE qr_code_value = :qrCodeValue LIMIT 1")
     suspend fun getByQrCode(qrCodeValue: String): TrackingPostEntity?
 
-    @Query("SELECT * FROM tracking_posts WHERE gateId = :gateId AND status = :status ORDER BY `order` ASC")
+    @Query("SELECT * FROM tracking_posts WHERE id_gate = :gateId AND status = :status ORDER BY `urutan` ASC")
     suspend fun getActivePosts(gateId: Int, status: String = "active"): List<TrackingPostEntity>
 }

@@ -6,6 +6,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
@@ -40,7 +41,12 @@ internal object LokasiProvider {
     // Lokasi masih layak dipakai? Terima waktu (Long), bukan Location,
     // supaya murni fungsi waktu dan gampang diuji.
     fun layak(waktuLokasiMs: Long?, sekarang: Long = System.currentTimeMillis()): Boolean =
-        waktuLokasiMs != null && (sekarang - waktuLokasiMs) <= UMUR_MAKS_MS
+        waktuLokasiMs != null && (sekarang - waktuLokasiMs) in 0..UMUR_MAKS_MS
+
+    private fun layak(lokasi: Location, umurMaksMs: Long): Boolean {
+        val umurNanos = SystemClock.elapsedRealtimeNanos() - lokasi.elapsedRealtimeNanos
+        return layak(lokasi.time) && umurNanos >= 0 && umurNanos / 1_000_000 <= umurMaksMs
+    }
 
     // Minta lokasi baru. Hasilnya dilaporkan sekali:
     // - dapat sebelum batas waktu -> pakai lokasi itu
@@ -50,6 +56,7 @@ internal object LokasiProvider {
     fun cariSekarang(
         context: Context,
         timeoutMs: Long = TIMEOUT_MS,
+        umurMaksMs: Long = UMUR_MAKS_MS,
         selesai: (Location?) -> Unit
     ) {
         val sudahDijawab = AtomicBoolean(false)
@@ -61,7 +68,7 @@ internal object LokasiProvider {
         val handler = Handler(Looper.getMainLooper())
         val batasWaktu = Runnable {
             pembatalan.cancel()
-            jawabSekali(cadangan(context))
+            jawabSekali(cadangan(context, umurMaksMs))
         }
 
         val klien = runCatching { LocationServices.getFusedLocationProviderClient(context) }.getOrNull()
@@ -70,24 +77,24 @@ internal object LokasiProvider {
         }
 
         if (tugas == null) {
-            jawabSekali(cadangan(context))
+            jawabSekali(cadangan(context, umurMaksMs))
             return
         }
 
         tugas
             .addOnSuccessListener { lokasi ->
                 handler.removeCallbacks(batasWaktu)
-                jawabSekali(lokasi ?: cadangan(context))
+                jawabSekali(lokasi?.takeIf { layak(it, umurMaksMs) } ?: cadangan(context, umurMaksMs))
             }
             .addOnFailureListener {
                 handler.removeCallbacks(batasWaktu)
-                jawabSekali(cadangan(context))
+                jawabSekali(cadangan(context, umurMaksMs))
             }
 
         handler.postDelayed(batasWaktu, timeoutMs)
     }
 
     // Catatan lama yang masih layak, dipakai kalau pencarian gagal.
-    private fun cadangan(context: Context): Location? =
-        lastKnown(context)?.takeIf { layak(it.time) }
+    private fun cadangan(context: Context, umurMaksMs: Long): Location? =
+        lastKnown(context)?.takeIf { layak(it, umurMaksMs) }
 }

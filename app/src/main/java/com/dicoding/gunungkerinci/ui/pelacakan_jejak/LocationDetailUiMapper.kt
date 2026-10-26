@@ -30,9 +30,9 @@ internal data class LocationDetailUi(
             averageEstimateValue = "-",
             statusText = "Belum check-in",
             checkpointDescription = "Checkpoint belum tersedia",
-            mountainStatus = "Normal",
-            waterSourceStatus = "Tersedia",
-            campingStatus = "Boleh"
+            mountainStatus = "Belum tersedia",
+            waterSourceStatus = "Belum diketahui",
+            campingStatus = "Belum diketahui"
         )
     }
 }
@@ -44,7 +44,6 @@ internal object LocationDetailUiMapper {
     ): LocationDetailUi {
         if (checkpoint == null) return LocationDetailUi.Default
 
-        val postNumber = checkpoint.order ?: checkpoint.postId ?: extractPostNumber(checkpoint.name) ?: 0
         val nameParts = checkpoint.name.split(":", limit = 2)
         val postLabel = if (nameParts.size == 2) {
             "${nameParts[0].trim()} :"
@@ -59,7 +58,11 @@ internal object LocationDetailUiMapper {
 
         // Jarak dan durasi antarpos berasal dari backend, termasuk saat memakai cache offline.
         val sortedPosts = allPosts.sortedBy { it.urutan }
-        val currentIndex = sortedPosts.indexOfFirst { it.id == checkpoint.postId || it.urutan == checkpoint.order }
+        val currentIndex = if (checkpoint.postId != null) {
+            sortedPosts.indexOfFirst { it.id == checkpoint.postId }
+        } else {
+            sortedPosts.indexOfFirst { it.urutan == checkpoint.order }
+        }
         val nextPost = if (currentIndex in 0 until sortedPosts.lastIndex) sortedPosts[currentIndex + 1] else null
         val currentPost = if (currentIndex >= 0) sortedPosts[currentIndex] else null
 
@@ -119,11 +122,18 @@ internal object LocationDetailUiMapper {
             else -> "Jarak menuju pos selanjutnya"
         }
 
-        val altitudeValue = checkpoint.altitude ?: currentPost?.altitude
-        val altitudeFormatted = if (altitudeValue != null && altitudeValue > 0) "$altitudeValue Mdpl" else "- Mdpl"
+        val altitudeValue = currentPost?.altitude ?: checkpoint.altitude
+        val altitudeFormatted = if (altitudeValue != null && altitudeValue >= 0) "$altitudeValue Mdpl" else "- Mdpl"
 
         return LocationDetailUi(
-            mapImageUrl = currentPost?.mapImageUrl,
+            mapImageUrl = if (checkpoint.phase == "turun") {
+                currentPost?.mapImageUrlTurun ?: currentPost?.mapImageUrl?.let { url ->
+                    // Cache lama menyimpan URL naik; pasangan aset baru memakai nama fase tetap.
+                    if (url.contains("/images/trail-maps/kersik-tuo/") && url.endsWith("-naik.webp")) {
+                        url.removeSuffix("-naik.webp") + "-turun.webp"
+                    } else url
+                }
+            } else currentPost?.mapImageUrl,
             positionLabel = currentPost?.nama?.takeIf { it.isNotBlank() }
                 ?: checkpoint.name.takeIf { it.isNotBlank() }
                 ?: "Lokasi belum tersedia",
@@ -135,13 +145,13 @@ internal object LocationDetailUiMapper {
             averageEstimateValue = estimateText,
             statusText = when (checkpoint.state) {
                 CheckpointState.Completed -> "Sudah check-in"
-                CheckpointState.Current -> "Checkpoint selanjutnya"
-                CheckpointState.Upcoming -> "Belum check-in"
+                CheckpointState.Skipped -> "Dilewati · tidak check-in"
+                CheckpointState.Upcoming -> if (checkpoint.isNext) "Berikutnya · belum check-in" else "Belum check-in"
             },
             checkpointDescription = checkpoint.description,
-            mountainStatus = "Normal",
-            waterSourceStatus = "Tersedia",
-            campingStatus = if (postNumber in listOf(1, 3, 4)) "Boleh" else "Tidak Direkomendasikan",
+            mountainStatus = currentPost?.mountainStatus?.takeIf { it.isNotBlank() } ?: "Belum tersedia",
+            waterSourceStatus = currentPost?.waterSourceStatus?.takeIf { it.isNotBlank() } ?: "Belum diketahui",
+            campingStatus = currentPost?.campingStatus?.takeIf { it.isNotBlank() } ?: "Belum diketahui",
             temperatureText = currentPost?.temperatureC?.takeIf { it.isFinite() }?.let {
                 String.format(java.util.Locale.forLanguageTag("id-ID"), "%.1f °C", it)
             } ?: "—",
@@ -153,6 +163,4 @@ internal object LocationDetailUiMapper {
         )
     }
 
-    private fun extractPostNumber(name: String): Int? =
-        Regex("(?i)pos\\s+(\\d+)").find(name)?.groupValues?.getOrNull(1)?.toIntOrNull()
 }

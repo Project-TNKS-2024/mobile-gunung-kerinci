@@ -46,6 +46,14 @@ internal class SyncScheduler(context: Context) {
             .enqueueUniqueWork(WORK_NAME_CHAT, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
+    fun scheduleDisasterReportSync() {
+        val request = OneTimeWorkRequestBuilder<PendingDisasterReportSyncWorker>()
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(appContext)
+            .enqueueUniqueWork("tnks_disaster_report_sync", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+    }
+
     private companion object {
         const val WORK_NAME_CHECKPOINT = "tnks_checkpoint_sync"
         const val WORK_NAME_SOS = "tnks_sos_sync"

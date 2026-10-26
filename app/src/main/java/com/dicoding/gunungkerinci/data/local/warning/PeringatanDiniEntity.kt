@@ -1,5 +1,6 @@
 package com.dicoding.gunungkerinci.data.local.warning
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -12,7 +13,7 @@ data class PeringatanDiniEntity(
     val latitude: Double?,
     val longitude: Double?,
     val severity: String?,
-    val createdAt: String?
+    @ColumnInfo(name = "created_at") val createdAt: String?
 )
 
 // Penanda sinkronisasi cache (1 baris, id selalu 0): waktu sync terakhir + pemiliknya.
@@ -21,6 +22,6 @@ data class PeringatanDiniEntity(
 @Entity(tableName = "peringatan_dini_meta")
 data class PeringatanDiniMetaEntity(
     @PrimaryKey val id: Int = 0,
-    val ownerKey: String,
-    val lastSyncEpochMillis: Long
+    @ColumnInfo(name = "owner_key") val ownerKey: String,
+    @ColumnInfo(name = "last_sync_epoch_millis") val lastSyncEpochMillis: Long
 )

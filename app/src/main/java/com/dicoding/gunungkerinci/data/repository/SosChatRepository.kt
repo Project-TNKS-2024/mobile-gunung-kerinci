@@ -19,7 +19,8 @@ import java.util.UUID
 /** Chat darurat: kirim teks atau gambar dan muat riwayatnya. */
 internal class SosChatRepository(
     private val api: ApiService,
-    private val pendingChatDao: PendingChatDao? = null
+    private val pendingChatDao: PendingChatDao? = null,
+    private val sessions: SosSessionStore? = null
 ) {
 
     suspend fun sendText(token: String, sosId: Int, text: String): Result<SosSentMessage> = runCatching {
@@ -58,8 +59,12 @@ internal class SosChatRepository(
             data = getMessagesPage(token, sosId, ++currentPage)
             messages += data.messages.orEmpty()
         }
-        data.copy(messages = messages.distinctBy { it.id })
+        data.copy(messages = messages.distinctBy { it.id }).also {
+            sessions?.saveMessages(token, sosId, it.messages.orEmpty())
+        }
     }
+
+    fun cachedMessages(token: String, sosId: Int) = sessions?.messages(token, sosId).orEmpty()
 
     private suspend fun getMessagesPage(token: String, sosId: Int, page: Int?): SosMessagesData {
         val response = api.getSosMessages(bearerOf(token), sosId, page)
@@ -72,17 +77,19 @@ internal class SosChatRepository(
     }
 
     /** Simpan pesan ke antrean lokal supaya dicoba lagi saat jaringan tersedia. */
-    suspend fun savePendingChat(sosId: Int, type: String, content: String?, imagePath: String?): Boolean {
+    suspend fun savePendingChat(ownerKey: String, sosId: Int, type: String, content: String?, imagePath: String?): Boolean {
         val dao = pendingChatDao ?: return false
+        if (ownerKey.isBlank()) return false
         return runCatching {
             dao.upsert(
                 PendingChatEntity(
-                    localId = UUID.randomUUID().toString(),
+                    id = UUID.randomUUID().toString(),
                     sosId = sosId,
                     type = type,
                     content = content,
                     imagePath = imagePath,
-                    createdAt = System.currentTimeMillis()
+                    createdAt = System.currentTimeMillis(),
+                    ownerKey = ownerKey
                 )
             )
             true
@@ -90,11 +97,11 @@ internal class SosChatRepository(
     }
 
     /** Antrean pesan satu SOS, ikut berubah sendiri saat isinya berubah. */
-    fun observePendingChats(sosId: Int): Flow<List<PendingChatEntity>> =
-        pendingChatDao?.observePendingForSos(sosId) ?: flowOf(emptyList())
+    fun observePendingChats(ownerKey: String, sosId: Int): Flow<List<PendingChatEntity>> =
+        pendingChatDao?.observePendingForSos(sosId, ownerKey) ?: flowOf(emptyList())
 
-    suspend fun deletePendingChat(localId: String) {
-        pendingChatDao?.delete(localId)
+    suspend fun deletePendingChat(id: String, ownerKey: String) {
+        pendingChatDao?.delete(id, ownerKey)
     }
 
     /** Kirim gambar dari file, dipakai ViewModel dan worker. */

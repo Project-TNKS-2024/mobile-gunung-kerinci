@@ -2,7 +2,7 @@ package com.dicoding.gunungkerinci
 
 import com.dicoding.gunungkerinci.data.local.checkpoint.CheckpointLogDao
 import com.dicoding.gunungkerinci.data.local.checkpoint.CheckpointLogEntity
-import com.dicoding.gunungkerinci.data.local.checkpoint.checkpointLocalId
+import com.dicoding.gunungkerinci.data.local.checkpoint.checkpointId
 import com.dicoding.gunungkerinci.data.repository.TrackingRepository
 import com.dicoding.gunungkerinci.data.sync.CheckpointSyncResult
 import com.dicoding.gunungkerinci.data.sync.classifyCheckpointResponse
@@ -17,7 +17,7 @@ import org.junit.Test
 import retrofit2.Response
 import retrofit2.Retrofit
 
-/** Tujuh skenario skripsi TDD-A01 sampai TDD-A07; satu metode per skenario. */
+/** Skenario TDD-A01 sampai TDD-A10; satu metode per skenario. */
 class PelacakanJejakTddTest {
 
     @Test
@@ -56,7 +56,7 @@ class PelacakanJejakTddTest {
         assertEquals(1, visits.count { it.isSummit })
         val awal = TrackingVisitUiMapper.project(hikerV2("p1", "Budi").copy(visits = visits), emptyList())
         val uiAwal = TrackingVisitUiMapper.toCheckpointUi(awal.visits, awal.nextVisitKey, listOf(awal))
-        assertEquals("naik:1", uiAwal.single { it.state == CheckpointState.Current }.visitKey)
+        assertEquals("naik:1", uiAwal.single { it.isNext }.visitKey)
         assertTrue(uiAwal.filter { it.phase == "turun" }.all { it.state == CheckpointState.Upcoming })
 
         val naikSelesai = visits.map { it.copy(completed = it.phase == "naik") }
@@ -67,8 +67,62 @@ class PelacakanJejakTddTest {
         assertEquals(PhaseProgress(3, 5, 60), turun.overallProgress)
         assertEquals("turun:2", turun.nextVisitKey)
         val uiTurun = TrackingVisitUiMapper.toCheckpointUi(turun.visits, turun.nextVisitKey, listOf(turun))
-        assertEquals("turun:2", uiTurun.single { it.state == CheckpointState.Current }.visitKey)
+        assertEquals("turun:2", uiTurun.single { it.isNext }.visitKey)
         assertEquals(3, uiTurun.count { it.state == CheckpointState.Completed })
+
+        // Day tabs filter actual history/estimates without changing visit identity or event time.
+        val today = "2026-10-21"
+        val yesterday = "2026-10-20"
+        val tomorrow = "2026-10-22"
+        val days = TicketUiMapper.toDays(yesterday, tomorrow, today)
+        assertTrue(days.first().isAll)
+        assertEquals(today, days.single { it.selected }.isoDate)
+        fun select(date: String) = days.map { it.copy(selected = !it.isAll && it.isoDate == date) }
+        val dated = listOf(
+            uiAwal[0].copy(visitKey = "naik:1", state = CheckpointState.Completed, timelineDate = yesterday),
+            uiAwal[1].copy(visitKey = "naik:2", state = CheckpointState.Completed, timelineDate = today),
+            uiAwal[2].copy(visitKey = "naik:3", state = CheckpointState.Upcoming, isNext = true, timelineDate = tomorrow),
+            uiAwal[3].copy(visitKey = "turun:2", state = CheckpointState.Upcoming, timelineDate = today),
+            uiAwal[4].copy(visitKey = "turun:1", state = CheckpointState.Upcoming, timelineDate = tomorrow),
+            uiAwal[4].copy(visitKey = "turun:0", state = CheckpointState.Upcoming, timelineDate = null)
+        )
+        assertEquals(listOf("naik:1"), JejakTimelineMapper.forDay(dated, select(yesterday), today).map { it.visitKey })
+        assertFalse(JejakTimelineMapper.canCheckIn(select(yesterday), today))
+        assertEquals(listOf("naik:2", "naik:3", "turun:2"),
+            JejakTimelineMapper.forDay(dated, select(today), today).map { it.visitKey })
+        assertTrue(JejakTimelineMapper.canCheckIn(select(today), today))
+        assertEquals(listOf("naik:3", "turun:1"),
+            JejakTimelineMapper.forDay(dated, select(tomorrow), today).map { it.visitKey })
+        assertFalse(JejakTimelineMapper.canCheckIn(select(tomorrow), today))
+        val all = days.map { it.copy(selected = it.isAll) }
+        assertEquals(dated, JejakTimelineMapper.forDay(dated, all, today))
+        assertTrue(JejakTimelineMapper.canCheckIn(all, today))
+        assertTrue(JejakTimelineMapper.forDay(listOf(dated[2].copy(timelineDate = null)), days, today).isNotEmpty())
+        assertTrue(JejakTimelineMapper.forDay(listOf(dated[2].copy(timelineDate = yesterday)), days, today).isNotEmpty())
+
+        val rollover = JejakTimelineMapper.refreshDays(days, dated, tomorrow, today)
+        assertEquals(tomorrow, rollover.single { it.selected }.isoDate)
+        // A dialog prepared yesterday cannot remain actionable when today's date changes.
+        assertFalse(JejakTimelineMapper.canCheckIn(select(today), tomorrow))
+        assertEquals(yesterday, JejakTimelineMapper.refreshDays(select(yesterday), dated, tomorrow, today)
+            .single { it.selected }.isoDate)
+        assertTrue(JejakTimelineMapper.refreshDays(all, dated, tomorrow, today).single { it.selected }.isAll)
+        val extended = JejakTimelineMapper.refreshDays(days, dated + dated[0].copy(timelineDate = "2026-10-23"), today)
+        assertTrue(extended.any { it.isoDate == "2026-10-23" })
+        assertEquals("Hari 4", TicketUiMapper.toDays(yesterday, today, "2026-10-23").single { it.selected }.title)
+        // Pending offline events retain their actual date, even when synchronized on a later day.
+        val pendingYesterday = dated[0].copy(checkedAtLabel = "Menunggu sinkronisasi")
+        assertEquals(listOf(pendingYesterday), JejakTimelineMapper.forDay(listOf(pendingYesterday), select(yesterday), today))
+        assertNotNull(trailMapFallback("https://tnks.satriabahari.my.id/images/trail-maps/kersik-tuo/kersik-tuo.png"))
+        assertEquals(
+            trailMapFallback("https://tnks.satriabahari.my.id/images/trail-maps/kersik-tuo/pos-3-pondok-panorama.png"),
+            trailMapFallback("https://tnks.satriabahari.my.id/images/trail-maps/kersik-tuo/pos-3-pondok-panorama.webp")
+        )
+        assertEquals(
+            trailMapFallback("https://tnks.satriabahari.my.id/images/trail-maps/kersik-tuo/pos-3-pondok-panorama.png"),
+            trailMapFallback("https://tnks.satriabahari.my.id/images/trail-maps/kersik-tuo/pos-3-pondok-panorama.webp")
+        )
+        assertNull(trailMapFallback("https://tnks.satriabahari.my.id/images/other-map.png"))
     }
 
     @Test
@@ -86,6 +140,12 @@ class PelacakanJejakTddTest {
         val data = CheckpointV2Data(checkpointLogId = 15, clientEventId = "event-1", pendakiId = "pendaki-1",
             phase = "naik", post = CheckpointQrPost(4, "Pos 4", 4), visitKey = "naik:4")
         val sukses = Response.success(CheckpointV2Response(true, null, data, null))
+        assertSame(data, data.requireIdentity("pendaki-1", 4, "naik", "event-1"))
+        assertTrue(runCatching { data.requireIdentity("pendaki-tiket-lain", 4, "naik", "event-1") }
+            .exceptionOrNull() is CheckpointApiException)
+        assertTrue(runCatching { data.requireIdentity("pendaki-1", 5, "naik", "event-1") }.isFailure)
+        assertTrue(runCatching { data.requireIdentity("pendaki-1", 4, "turun", "event-1") }.isFailure)
+        assertTrue(runCatching { data.requireIdentity("pendaki-1", 4, "naik", "event-lain") }.isFailure)
         assertEquals(CheckpointSyncResult.Sent(15), classifyCheckpointResponse(sukses, log, "event-1"))
         assertEquals(CheckpointSyncResult.Sent(15), classifyCheckpointResponse(duplicateResponse("naik:4"), log, "event-1"))
         assertEquals(CheckpointSyncResult.Rejected, classifyCheckpointResponse(duplicateResponse("turun:4"), log, "event-1"))
@@ -113,6 +173,23 @@ class PelacakanJejakTddTest {
         assertFalse(members[2].pending)
         assertTrue(TrackingProgressUiMapper.toMembers(hikers, 4, "turun", marks).none { it.checked || it.pending })
         assertTrue(TrackingProgressUiMapper.toMembers(hikers, 1, "naik", marks).none { it.checked || it.pending })
+
+        // A successful QR/radius log immediately drives the self toggle and the next visit.
+        val self = hikerV2("saya", "Saya").copy(visits = visits)
+        val projected = TrackingVisitUiMapper.project(self, listOf(logCheckpoint("booking", "saya", 1)))
+        val timeline = TrackingVisitUiMapper.toCheckpointUi(projected.visits, projected.nextVisitKey, listOf(projected))
+        assertEquals(CheckpointState.Completed, timeline.single { it.visitKey == "naik:1" }.state)
+        assertEquals("naik:4", timeline.single { it.isNext }.visitKey)
+        assertTrue(TrackingProgressUiMapper.toMembers(listOf(projected), 1, "naik").single().checked)
+
+        // A delayed member response belongs only to the post and phase where it started.
+        val currentPost = PelacakanJejakUiState(expectedVisitKey = "naik:75")
+        assertEquals("Tercatat", currentPost.withMemberFeedback("naik:75", message = "Tercatat").memberMarkMessage)
+        assertNull(currentPost.withMemberFeedback("naik:74", message = "Pesan pos sebelumnya").memberMarkMessage)
+        assertNull(currentPost.withMemberFeedback("turun:75", message = "Pesan fase lain").memberMarkMessage)
+        assertNull(currentPost.withMemberFeedback("naik:74", error = "Gagal di pos sebelumnya").memberMarkErrorMessage)
+        val currentMessage = currentPost.withMemberFeedback("naik:75", message = "Pesan pos ini")
+        assertEquals(currentMessage, currentMessage.withMemberFeedback("naik:74", message = "Respons terlambat"))
     }
 
     @Test
@@ -173,7 +250,7 @@ class PelacakanJejakTddTest {
 
     private fun logCheckpoint(bookingId: String, pendakiId: String, postId: Int) =
         CheckpointLogEntity(
-            localId = checkpointLocalId(bookingId, pendakiId, postId, TrackingPhase.NAIK.serialized),
+            id = checkpointId(bookingId, pendakiId, postId, TrackingPhase.NAIK.serialized),
             serverId = null,
             bookingId = bookingId,
             pendakiId = pendakiId,
@@ -198,7 +275,7 @@ class PelacakanJejakTddTest {
         private val logs = mutableListOf<CheckpointLogEntity>()
 
         override suspend fun upsert(log: CheckpointLogEntity) {
-            logs.removeAll { it.localId == log.localId }
+            logs.removeAll { it.id == log.id }
             logs += log
         }
 
@@ -209,11 +286,11 @@ class PelacakanJejakTddTest {
 
         override suspend fun getPendingSync(pending: String, failed: String) = error("tidak dipakai")
         override suspend fun getLastCheckpoint(bookingId: String) = error("tidak dipakai")
-        override suspend fun updateStatus(localId: String, status: String) = error("tidak dipakai")
-        override suspend fun setClientEventId(localId: String, clientEventId: String) = error("tidak dipakai")
-        override suspend fun markSent(localId: String, serverId: Int?, status: String) = error("tidak dipakai")
-        override suspend fun markFailed(localId: String, status: String) = error("tidak dipakai")
-        override suspend fun markPermanentFailure(localId: String) = error("tidak dipakai")
+        override suspend fun updateStatus(id: String, status: String) = error("tidak dipakai")
+        override suspend fun setClientEventId(id: String, clientEventId: String) = error("tidak dipakai")
+        override suspend fun markSent(id: String, serverId: Int?, status: String) = error("tidak dipakai")
+        override suspend fun markFailed(id: String, status: String) = error("tidak dipakai")
+        override suspend fun markPermanentFailure(id: String) = error("tidak dipakai")
         override suspend fun resetStuckSyncing() = error("tidak dipakai")
         override suspend fun resetRetriableFailures(bookingId: String): Int = error("tidak dipakai")
         override suspend fun getAscentLogs(bookingId: String, pendakiId: String) = error("tidak dipakai")
@@ -239,6 +316,9 @@ class PelacakanJejakTddTest {
 
         override suspend fun getByBooking(bookingId: String): List<CheckpointLogEntity> =
             logs.filter { it.bookingId == bookingId }
+
+        override fun observeByBooking(bookingId: String) =
+            kotlinx.coroutines.flow.flowOf(logs.filter { it.bookingId == bookingId })
 
         override suspend fun removeStaleServerLogs(bookingId: String, pendakiId: String, serverIds: List<Int>) {
             logs.removeAll { it.bookingId == bookingId && it.pendakiId == pendakiId &&

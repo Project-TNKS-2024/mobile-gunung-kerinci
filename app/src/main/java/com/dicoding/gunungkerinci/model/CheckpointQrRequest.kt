@@ -17,5 +17,9 @@ data class CheckpointQrRequest(
     /** Identitas kejadian untuk retry idempoten (dibuat sekali di mobile). */
     @SerializedName("client_event_id") val clientEventId: String? = null,
     /** Waktu kejadian ISO-8601 (diperoleh dari jam perangkat, dikirim apa adanya). */
-    @SerializedName("recorded_at") val recordedAt: String? = null
+    @SerializedName("recorded_at") val recordedAt: String? = null,
+    @SerializedName("altitude") val altitude: Double? = null,
+    @SerializedName("accuracy") val accuracy: Double? = null,
+    @SerializedName("battery_level") val batteryLevel: Int? = null,
+    @SerializedName("position_recorded_at") val positionRecordedAt: String? = null
 )

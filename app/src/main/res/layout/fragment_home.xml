@@ -116,7 +116,7 @@
                     app:cardElevation="2dp">
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:minHeight="57dp" android:paddingHorizontal="20dp" android:paddingVertical="8dp"
-                        android:orientation="vertical">
+                        android:orientation="vertical" android:gravity="center_vertical">
                         <androidx.constraintlayout.widget.ConstraintLayout
                             android:id="@+id/grupKontenCuaca" android:layout_width="match_parent"
                             android:layout_height="wrap_content" android:visibility="gone">
@@ -156,12 +156,12 @@
                                 app:flow_wrapMode="chain" app:flow_horizontalGap="9dp" app:flow_verticalGap="8dp"
                                 app:flow_horizontalStyle="spread_inside" app:flow_verticalAlign="center"/>
                         </androidx.constraintlayout.widget.ConstraintLayout>
-                        <LinearLayout android:id="@+id/weatherNoticeRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                        <LinearLayout android:id="@+id/weatherNoticeRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center">
                             <com.google.android.material.progressindicator.CircularProgressIndicator
                                 android:id="@+id/loadingCuaca" android:layout_width="wrap_content" android:layout_height="wrap_content"
                                 android:indeterminate="true" app:indicatorSize="18dp" app:trackThickness="2dp" app:indicatorColor="@color/primary"/>
-                            <TextView android:id="@+id/weatherNotice" android:layout_width="0dp" android:layout_height="wrap_content"
-                                android:layout_weight="1" android:layout_marginStart="8dp" android:text="Memuat informasi..."
+                            <TextView android:id="@+id/weatherNotice" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp" android:text="Memuat informasi..."
                                 android:textSize="12sp" android:textColor="#475467"/>
 
                         </LinearLayout>

@@ -1,5 +1,7 @@
 package com.dicoding.gunungkerinci.model
 
+import com.google.gson.annotations.SerializedName
+
 data class DetailDestinasiResponse (
     val success: Boolean,
     val message: String,
@@ -12,7 +14,7 @@ data class DestinasiDetail(
     val nama: String,
     val detail: String?,
     val lokasi: String?,
-    val status_label: String?,
-    val status_gunung_label: String?,
-    val gambar_destinasi: List<GambarDestinasi>?
+    @SerializedName("status_label") val statusLabel: String?,
+    @SerializedName("status_gunung_label") val statusGunungLabel: String?,
+    @SerializedName("gambar_destinasi") val gambarDestinasi: List<GambarDestinasi>?
 )

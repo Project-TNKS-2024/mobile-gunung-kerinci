@@ -168,7 +168,7 @@ class ProfileFragment : Fragment() {
                     val data = response.body()!!.data
 
                     val fullName =
-                        "${data.first_name} ${data.last_name}"
+                        "${data.firstName} ${data.lastName}"
 
                     // UPDATE UI
                     binding.tvUserName.text = fullName
@@ -219,11 +219,11 @@ class ProfileFragment : Fragment() {
                     response.body()?.data != null) {
                     val data = response.body()!!.data
 
-                    when (data?.status_verifikasi) {
+                    when (data?.statusVerifikasi) {
                         "verified" -> {
                             binding.tvStatusBelum.visibility = View.GONE
                             binding.tvStatusSudah.visibility = View.VISIBLE
-                            binding.tvStatusSudah.text = "ID Pendaki: ${data.id_bio}"
+                            binding.tvStatusSudah.text = "ID Pendaki: ${data.bioId}"
                             requireContext()
                                 .getSharedPreferences("profile_data", 0)
                                 .edit()
@@ -233,7 +233,7 @@ class ProfileFragment : Fragment() {
                                 )
                                 .putString(
                                     "id_pendaki",
-                                    data.id_bio
+                                    data.bioId
                                 )
                                 .apply()
                         }

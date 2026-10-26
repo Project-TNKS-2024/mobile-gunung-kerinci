@@ -23,8 +23,16 @@ internal object TrackingProgressUiMapper {
                 hiker.checkpoints.any { it.postId == checkpoint.postId && it.completed }
             }
             val checkedTime = JejakTimelineMapper.time(checkpoint.checkedAt)
+            val estimatedTime = JejakTimelineMapper.time(checkpoint.estimatedArrivalAt)
+            val isKersikTuo = checkpoint.nama.equals("Kersik Tuo", ignoreCase = true)
+            val clockLabel = when {
+                checkpoint.completed -> checkedTime ?: "—"
+                estimatedTime != null -> estimatedTime
+                isKersikTuo -> "Belum check-in"
+                else -> "—"
+            }
             JejakCheckpointUi(
-                times = listOf(JejakTimelineMapper.time(checkpoint.estimatedArrivalAt) ?: "—"),
+                times = listOf(clockLabel),
                 name = checkpoint.nama,
                 travelMinutesFromPrevious = checkpoint.travelMinutesFromPrevious ?: previousPost?.estimatedTimeMinutes,
                 description = JejakTimelineMapper.travelDescription(
@@ -38,10 +46,12 @@ internal object TrackingProgressUiMapper {
                 checkedAtLabel = if (checkpoint.completed) {
                     checkedTime?.let { "Checkpoint pada $it WIB" } ?: "Sudah check-in"
                 } else null,
+                checkedDateLabel = if (checkpoint.completed) {
+                    JejakTimelineMapper.shortDate(checkpoint.checkedAt)
+                } else null,
                 timelineDate = JejakTimelineMapper.date(
                     if (checkpoint.completed) checkpoint.checkedAt else checkpoint.estimatedArrivalAt
                 ),
-                estimateIsDummy = checkpoint.estimateIsDummy || previousPost?.infoIsDummy == true
             )
         }
         return JejakTimelineMapper.markNext(items)
@@ -71,7 +81,8 @@ internal object TrackingProgressUiMapper {
                 pending = localMark?.pending == true,
                 isLeader = hiker.isLeader,
                 trackingPhase = hiker.trackingPhase,
-                note = notes.firstOrNull { it.pendakiId == hiker.pendakiId && it.postId == postId && it.phase == phase }?.note.orEmpty()
+                note = notes.firstOrNull { it.pendakiId == hiker.pendakiId && it.postId == postId && it.phase == phase }?.note.orEmpty(),
+                checkedAt = hiker.visits.firstOrNull { it.postId == postId && it.phase == phase && it.completed }?.checkedAt
             )
         }
     }

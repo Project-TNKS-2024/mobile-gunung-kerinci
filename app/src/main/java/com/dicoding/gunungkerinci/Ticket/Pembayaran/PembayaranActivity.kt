@@ -280,17 +280,17 @@ class PembayaranActivity : AppCompatActivity() {
 
                 Log.d(
                     "PAYMENT_DATA",
-                    "Total pembayaran: ${data.booking.total_pembayaran}"
+                    "Total pembayaran: ${data.booking.totalPembayaran}"
                 )
 
                 Log.d(
                     "PAYMENT_DATA",
-                    "Gerbang masuk: ${data.booking.gate_masuk.nama}"
+                    "Gerbang masuk: ${data.booking.gateMasuk.nama}"
                 )
 
                 Log.d(
                     "PAYMENT_DATA",
-                    "Gerbang keluar: ${data.booking.gate_keluar.nama}"
+                    "Gerbang keluar: ${data.booking.gateKeluar.nama}"
                 )
 
                 Log.d(
@@ -314,7 +314,7 @@ class PembayaranActivity : AppCompatActivity() {
 
                 // Total pembayaran
                 val totalPembayaran =
-                    data.booking.total_pembayaran
+                    data.booking.totalPembayaran
 
                 binding.textTotalPembayaran.text =
                     "Rp${String.format("%,d", totalPembayaran).replace(',', '.')}"

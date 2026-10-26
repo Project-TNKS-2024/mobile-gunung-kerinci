@@ -120,17 +120,17 @@ class CekKuotaTiketActivity : AppCompatActivity() {
                         ?.firstOrNull { it.id == paketId }
                         ?: return@launch
 
-                minPendaki = paket.min_pendaki
-                maxPendaki = paket.max_pendaki
+                minPendaki = paket.minPendaki
+                maxPendaki = paket.maxPendaki
 
                 hargaWNI =
-                    paket.tiket_pendaki.firstOrNull {
-                        it.kategori_pendaki.equals("wni", true)
+                    paket.tiketPendaki.firstOrNull {
+                        it.kategoriPendaki.equals("wni", true)
                     }
 
                 hargaWNA =
-                    paket.tiket_pendaki.firstOrNull {
-                        it.kategori_pendaki.equals("wna", true)
+                    paket.tiketPendaki.firstOrNull {
+                        it.kategoriPendaki.equals("wna", true)
                     }
 
                 Log.d("BOOKING", "Paket = ${paket.nama}")
@@ -178,22 +178,22 @@ class CekKuotaTiketActivity : AppCompatActivity() {
                 val idGateKeluar = gateKeluarId ?: return@launch
 
                 val request = CreateBookingRequest(
-                    date_start = tanggalMasukApi,
-                    date_end = tanggalKeluarApi,
+                    dateStart = tanggalMasukApi,
+                    dateEnd = tanggalKeluarApi,
                     wni = countWNI,
                     wna = countWNA,
-                    jenis_tiket = idPaket,
-                    gerbang_masuk = idGateMasuk,
-                    gerbang_keluar = idGateKeluar
+                    jenisTiket = idPaket,
+                    gerbangMasuk = idGateMasuk,
+                    gerbangKeluar = idGateKeluar
                 )
 
                 Log.d("BOOKING", "Tanggal Masuk = $tanggalMasukApi")
                 Log.d("BOOKING", "Tanggal Keluar = $tanggalKeluarApi")
                 Log.d("BOOKING", "WNI = ${request.wni}")
                 Log.d("BOOKING", "WNA = ${request.wna}")
-                Log.d("BOOKING", "Paket = ${request.jenis_tiket}")
-                Log.d("BOOKING", "Gate Masuk = ${request.gerbang_masuk}")
-                Log.d("BOOKING", "Gate Keluar = ${request.gerbang_keluar}")
+                Log.d("BOOKING", "Paket = ${request.jenisTiket}")
+                Log.d("BOOKING", "Gate Masuk = ${request.gerbangMasuk}")
+                Log.d("BOOKING", "Gate Keluar = ${request.gerbangKeluar}")
 
                 val response =
                     ApiConfig.getApiService(this@CekKuotaTiketActivity)
@@ -221,37 +221,37 @@ class CekKuotaTiketActivity : AppCompatActivity() {
 
                         intent.putExtra(
                             "tanggal_masuk",
-                            booking.tanggal_masuk
+                            booking.tanggalMasuk
                         )
 
                         intent.putExtra(
                             "tanggal_keluar",
-                            booking.tanggal_keluar
+                            booking.tanggalKeluar
                         )
 
                         intent.putExtra(
                             "total_hari",
-                            booking.total_hari
+                            booking.totalHari
                         )
 
                         intent.putExtra(
                             "total_pembayaran",
-                            booking.total_pembayaran
+                            booking.totalPembayaran
                         )
 
                         intent.putExtra(
                             "total_wni",
-                            booking.total_pendaki_wni
+                            booking.totalPendakiWni
                         )
 
                         intent.putExtra(
                             "total_wna",
-                            booking.total_pendaki_wna
+                            booking.totalPendakiWna
                         )
 
                         intent.putExtra(
                             "total_pendaki",
-                            booking.total_pendaki_wni + booking.total_pendaki_wna
+                            booking.totalPendakiWni + booking.totalPendakiWna
                         )
 
                         //========================
@@ -259,22 +259,22 @@ class CekKuotaTiketActivity : AppCompatActivity() {
                         //========================
                         intent.putExtra(
                             "gate_masuk_id",
-                            booking.gate_masuk.id
+                            booking.gateMasuk.id
                         )
 
                         intent.putExtra(
                             "gate_masuk",
-                            booking.gate_masuk.nama
+                            booking.gateMasuk.nama
                         )
 
                         intent.putExtra(
                             "gate_keluar_id",
-                            booking.gate_keluar.id
+                            booking.gateKeluar.id
                         )
 
                         intent.putExtra(
                             "gate_keluar",
-                            booking.gate_keluar.nama
+                            booking.gateKeluar.nama
                         )
 
                         //========================
@@ -292,7 +292,7 @@ class CekKuotaTiketActivity : AppCompatActivity() {
 
                         intent.putExtra(
                             "min_pendaki",
-                            booking.gktiket.min_pendaki
+                            booking.gktiket.minPendaki
                         )
 
                         //========================
@@ -578,11 +578,11 @@ class CekKuotaTiketActivity : AppCompatActivity() {
                 (dayOfWeek == Calendar.SATURDAY || dayOfWeek == Calendar.SUNDAY)
 
             if (isWeekend) {
-                hargaMasukWNI += hargaWNI?.harga_masuk_wd ?: 0
-                hargaMasukWNA += hargaWNA?.harga_masuk_wd ?: 0
+                hargaMasukWNI += hargaWNI?.hargaMasukWd ?: 0
+                hargaMasukWNA += hargaWNA?.hargaMasukWd ?: 0
             } else {
-                hargaMasukWNI += hargaWNI?.harga_masuk_wk ?: 0
-                hargaMasukWNA += hargaWNA?.harga_masuk_wk ?: 0
+                hargaMasukWNI += hargaWNI?.hargaMasukWk ?: 0
+                hargaMasukWNA += hargaWNA?.hargaMasukWk ?: 0
             }
 
             loopCal.add(Calendar.DAY_OF_MONTH, 1)
@@ -592,22 +592,22 @@ class CekKuotaTiketActivity : AppCompatActivity() {
         val totalMalam = (selisih / (24 * 60 * 60 * 1000)).toInt()
 
         val hargaKemahWNI =
-            totalMalam * (hargaWNI?.harga_kemah ?: 0)
+            totalMalam * (hargaWNI?.hargaKemah ?: 0)
 
         val hargaKemahWNA =
-            totalMalam * (hargaWNA?.harga_kemah ?: 0)
+            totalMalam * (hargaWNA?.hargaKemah ?: 0)
 
         val trackingWNI =
-            hargaWNI?.harga_traking ?: 0
+            hargaWNI?.hargaTraking ?: 0
 
         val trackingWNA =
-            hargaWNA?.harga_traking ?: 0
+            hargaWNA?.hargaTraking ?: 0
 
         val asuransiWNI =
-            hargaWNI?.harga_ansuransi ?: 0
+            hargaWNI?.hargaAnsuransi ?: 0
 
         val asuransiWNA =
-            hargaWNA?.harga_ansuransi ?: 0
+            hargaWNA?.hargaAnsuransi ?: 0
 
         val totalWNI =
             if (countWNI == 0) 0

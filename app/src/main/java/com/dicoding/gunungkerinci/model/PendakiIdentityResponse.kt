@@ -1,5 +1,7 @@
 package com.dicoding.gunungkerinci.model
 
+import com.google.gson.annotations.SerializedName
+
 data class PendakiIdentityResponse (
     val success: Boolean,
     val message: String,
@@ -7,9 +9,9 @@ data class PendakiIdentityResponse (
 )
 
 data class PendakiIdentityData (
-    val id_user: Int?,
-    val id_bio: String?,
-    val status_verifikasi: String?,
-    val verified_at: String?,
-    val pendaki_ids: List<String>?
+    @SerializedName("id_user") val userId: Int?,
+    @SerializedName("id_bio") val bioId: String?,
+    @SerializedName("status_verifikasi") val statusVerifikasi: String?,
+    @SerializedName("verified_at") val verifiedAt: String?,
+    @SerializedName("pendaki_ids") val pendakiIds: List<String>?
 )

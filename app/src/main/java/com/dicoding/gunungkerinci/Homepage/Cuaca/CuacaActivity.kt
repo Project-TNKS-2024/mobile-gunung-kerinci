@@ -49,7 +49,7 @@ class CuacaActivity : AppCompatActivity() {
                     destinasi?.gates?.forEach {
                         Log.d(
                             "CUACA",
-                            "Gate ${it.nama} max=${it.max_pendaki_hari}"
+                            "Gate ${it.nama} max=${it.maxPendakiHari}"
                         )
                     }
 

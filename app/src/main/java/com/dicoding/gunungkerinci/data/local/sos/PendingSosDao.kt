@@ -7,37 +7,30 @@ import androidx.room.Query
 
 @Dao
 interface PendingSosDao {
-
-    @Query("SELECT * FROM pending_sos ORDER BY createdAt DESC LIMIT 1")
-    fun observeLatest(): kotlinx.coroutines.flow.Flow<PendingSosEntity?>
+    @Query("SELECT * FROM pending_sos WHERE owner_key = :ownerKey AND owner_key != '' ORDER BY created_at DESC LIMIT 1")
+    fun observeLatest(ownerKey: String): kotlinx.coroutines.flow.Flow<PendingSosEntity?>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(sos: PendingSosEntity)
 
-    @Query("SELECT * FROM pending_sos WHERE syncStatus IN (:pending, :failed) ORDER BY createdAt ASC")
-    suspend fun getPendingSync(
-        pending: String = "PENDING",
-        failed: String = "FAILED"
-    ): List<PendingSosEntity>
+    @Query("SELECT * FROM pending_sos WHERE owner_key = :ownerKey AND owner_key != '' AND sync_status IN (:pending, :failed) ORDER BY created_at ASC")
+    suspend fun getPendingSync(ownerKey: String, pending: String = "PENDING", failed: String = "FAILED"): List<PendingSosEntity>
 
-    @Query("UPDATE pending_sos SET syncStatus = :status WHERE localId = :localId")
-    suspend fun updateStatus(localId: String, status: String)
+    @Query("UPDATE pending_sos SET sync_status = :status WHERE id = :id AND owner_key = :ownerKey")
+    suspend fun updateStatus(id: String, ownerKey: String, status: String)
 
-    @Query("UPDATE pending_sos SET syncStatus = 'SENT' WHERE localId = :localId")
-    suspend fun markSent(localId: String)
+    @Query("UPDATE pending_sos SET sync_status = 'SENT' WHERE id = :id AND owner_key = :ownerKey")
+    suspend fun markSent(id: String, ownerKey: String)
 
-    /** Buang baris yang sudah terkirim supaya tabelnya tidak menumpuk. */
-    @Query("DELETE FROM pending_sos WHERE syncStatus = 'SENT'")
-    suspend fun deleteSent()
+    @Query("DELETE FROM pending_sos WHERE sync_status = 'SENT' AND owner_key = :ownerKey")
+    suspend fun deleteSent(ownerKey: String)
 
-    @Query("UPDATE pending_sos SET syncStatus = :status, retryCount = retryCount + 1 WHERE localId = :localId")
-    suspend fun markFailed(localId: String, status: String = "FAILED")
+    @Query("UPDATE pending_sos SET sync_status = :status, retry_count = retry_count + 1 WHERE id = :id AND owner_key = :ownerKey")
+    suspend fun markFailed(id: String, ownerKey: String, status: String = "FAILED")
 
-    /** Server menolak permanen, jadi baris ini tidak dicoba lagi. */
-    @Query("UPDATE pending_sos SET syncStatus = 'REJECTED' WHERE localId = :localId")
-    suspend fun markPermanentFailure(localId: String)
+    @Query("UPDATE pending_sos SET sync_status = 'REJECTED', rejection_reason = :reason WHERE id = :id AND owner_key = :ownerKey")
+    suspend fun markPermanentFailure(id: String, ownerKey: String, reason: String)
 
-    /** Baris SYNCING yang tertinggal dari worker yang mati dikembalikan ke PENDING. */
-    @Query("UPDATE pending_sos SET syncStatus = 'PENDING' WHERE syncStatus = 'SYNCING'")
-    suspend fun resetStuckSyncing()
+    @Query("UPDATE pending_sos SET sync_status = 'PENDING' WHERE sync_status = 'SYNCING' AND owner_key = :ownerKey")
+    suspend fun resetStuckSyncing(ownerKey: String)
 }

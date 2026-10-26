@@ -40,8 +40,16 @@ object TicketNotificationSelection {
     fun hasActivePendaki(os: OverstaySummary?): Boolean =
         os?.pendakis.orEmpty().any { it.hikeState == "mendaki" }
 
+    fun hasActivePendakiForAccount(booking: MyTiketItem, myUserId: Int?, myBioId: String?): Boolean {
+        if (myUserId == null) return false
+        if (booking.idUser == myUserId) return hasActivePendaki(booking.overstay)
+        if (myBioId.isNullOrBlank()) return false
+        val memberIds = booking.pendakis.orEmpty().filter { it.idBio == myBioId }.map { it.id }.toSet()
+        return booking.overstay?.pendakis.orEmpty().any { it.id in memberIds && it.hikeState == "mendaki" }
+    }
+
     /**
-     * Pilih kejadian notifikasi untuk akun pemilik [myUserId].
+     * Pemilik memantau tim; anggota menerima pengingat selama dirinya masih mendaki.
      * `alreadyShown` berisi eventKey yang sudah pernah ditampilkan (dedup).
      */
     fun selectEvents(
@@ -50,18 +58,18 @@ object TicketNotificationSelection {
         serverNowIso: String?,
         reminderTime: String,
         accountKey: String,
-        alreadyShown: Set<String>
+        alreadyShown: Set<String>,
+        myBioId: String? = null
     ): List<TicketEvent> {
         val today = serverDate(serverNowIso) ?: return emptyList()
         val time = serverTime(serverNowIso) ?: return emptyList()
         val afterReminder = time >= reminderTime
 
         return bookings
-            .filter { it.idUser != null && it.idUser == myUserId }
             .filter { (it.statusBooking ?: -1) in 4..8 }
+            .filter { hasActivePendakiForAccount(it, myUserId, myBioId) }
             .mapNotNull { booking ->
                 val exit = booking.tanggalKeluar?.take(10) ?: return@mapNotNull null
-                if (!hasActivePendaki(booking.overstay)) return@mapNotNull null
 
                 when {
                     exit == today && afterReminder -> {

@@ -9,7 +9,7 @@ import com.dicoding.gunungkerinci.pref.UserPreference
 /**
  * Pekerjaan berkala pemeriksaan tiket untuk notifikasi lokal (bukan push
  * server). Memanggil `/api/mytiket` sekali, menilai state dari waktu server,
- * lalu membuat notifikasi lokal untuk akun pemilik. Waktu HP tidak dipakai
+ * lalu membuat notifikasi lokal untuk pemilik atau anggota. Waktu HP tidak dipakai
  * sebagai sumber kebenaran keterlambatan.
  */
 class TicketReminderWorker(
@@ -27,7 +27,11 @@ class TicketReminderWorker(
             val api = ApiConfig.getApiService(applicationContext)
             val bearer = "Bearer $token"
 
-            val myUserId = api.getPendakiIdentity(bearer).body()?.data?.id_user
+            val identityResponse = api.getPendakiIdentity(bearer)
+            val identity = identityResponse.body()
+            if (!identityResponse.isSuccessful || identity?.success != true) return Result.retry()
+            val myUserId = identity.data?.userId ?: return Result.retry()
+            val myBioId = identity.data?.bioId
             val response = api.getMyTiket(bearer)
             val body = response.body()
 
@@ -38,7 +42,6 @@ class TicketReminderWorker(
 
             // Akun boleh berganti saat request berjalan; jangan tampilkan utk akun lama.
             if (UserPreference(applicationContext).getToken() != token) return Result.success()
-            if (myUserId == null) return Result.success()
 
             val bookings = body.data.orEmpty()
             val serverNow = bookings.firstNotNullOfOrNull { it.overstay?.serverNow }
@@ -51,16 +54,19 @@ class TicketReminderWorker(
                 serverNowIso = serverNow,
                 reminderTime = REMINDER_TIME,
                 accountKey = accountKey,
-                alreadyShown = shown
+                alreadyShown = shown,
+                myBioId = myBioId
             )
 
             for (event in events) {
+                if (UserPreference(applicationContext).getToken() != token) return Result.success()
                 if (!TicketNotifications.allowed(applicationContext)) continue
                 TicketNotifications.show(applicationContext, event)
                 TicketNotifDedup.markShown(applicationContext, event.eventKey)
             }
 
-            reconcileOverdue(bookings, myUserId, accountKey, serverNow)
+            if (UserPreference(applicationContext).getToken() != token) return Result.success()
+            reconcileOverdue(bookings, myUserId, myBioId, accountKey, serverNow)
 
             Result.success()
         } catch (e: Exception) {
@@ -75,15 +81,16 @@ class TicketReminderWorker(
     private fun reconcileOverdue(
         bookings: List<com.dicoding.gunungkerinci.model.MyTiketItem>,
         myUserId: Int,
+        myBioId: String?,
         accountKey: String,
         serverNowIso: String?
     ) {
         val today = TicketNotificationSelection.serverDate(serverNowIso) ?: return
 
         val current = bookings
-            .filter { it.idUser == myUserId && (it.statusBooking ?: -1) in 4..8 }
+            .filter { (it.statusBooking ?: -1) in 4..8 }
             .filter { (it.tanggalKeluar?.take(10) ?: "") < today }
-            .filter { TicketNotificationSelection.hasActivePendaki(it.overstay) }
+            .filter { TicketNotificationSelection.hasActivePendakiForAccount(it, myUserId, myBioId) }
             .map { it.id }
             .toSet()
 

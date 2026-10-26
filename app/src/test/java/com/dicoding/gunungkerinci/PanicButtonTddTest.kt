@@ -70,35 +70,36 @@ class PanicButtonTddTest {
     fun `TDD-C06 - antrean chat terikat sesi SOS dan dapat dihapus tanpa menyatakan terkirim`() = runBlocking {
         val api = Retrofit.Builder().baseUrl("http://localhost/").build().create(ApiService::class.java)
         val repository = SosChatRepository(api, pendingChatDao = FakePendingChatDao())
-        assertTrue(repository.savePendingChat(7, "text", "Tolong, butuh bantuan", null))
-        assertTrue(repository.savePendingChat(8, "text", "Pesan sesi lain", null))
-        val pesan = repository.observePendingChats(7).first().single()
+        assertTrue(repository.savePendingChat("user:test", 7, "text", "Tolong, butuh bantuan", null))
+        assertTrue(repository.savePendingChat("user:test", 8, "text", "Pesan sesi lain", null))
+        val pesan = repository.observePendingChats("user:test", 7).first().single()
         assertEquals(7, pesan.sosId)
         assertEquals("Tolong, butuh bantuan", pesan.content)
         assertEquals("PENDING", pesan.syncStatus)
-        repository.deletePendingChat(pesan.localId)
-        assertTrue(repository.observePendingChats(7).first().isEmpty())
-        assertEquals("Pesan sesi lain", repository.observePendingChats(8).first().single().content)
+        repository.deletePendingChat(pesan.id, "user:test")
+        assertTrue(repository.observePendingChats("user:test", 7).first().isEmpty())
+        assertEquals("Pesan sesi lain", repository.observePendingChats("user:test", 8).first().single().content)
     }
 
     private class FakePendingChatDao : PendingChatDao {
         private val chats = mutableListOf<PendingChatEntity>()
 
-        fun firstLocalId(): String = chats.first().localId
+        fun firstId(): String = chats.first().id
         fun pendingCount(sosId: Int): Int = chats.count { it.sosId == sosId && it.syncStatus == "PENDING" }
 
         override suspend fun upsert(chat: PendingChatEntity) {
-            chats.removeAll { it.localId == chat.localId }
+            chats.removeAll { it.id == chat.id }
             chats += chat
         }
 
-        override suspend fun delete(localId: String) {
-            chats.removeAll { it.localId == localId }
+        override suspend fun delete(id: String, ownerKey: String) {
+            chats.removeAll { it.id == id && it.ownerKey == ownerKey }
         }
 
-        override suspend fun getPendingSync(pending: String, failed: String) = emptyList<PendingChatEntity>()
-        override suspend fun getPendingForSos(sosId: Int) = chats.filter { it.sosId == sosId }
-        override fun observePendingForSos(sosId: Int) = flowOf(chats.filter { it.sosId == sosId })
-        override suspend fun markFailed(localId: String) = Unit
+        override suspend fun getPendingSync(ownerKey: String, pending: String, failed: String) = emptyList<PendingChatEntity>()
+        override suspend fun getPendingForSos(sosId: Int, ownerKey: String) = chats.filter { it.sosId == sosId && it.ownerKey == ownerKey }
+        override fun observePendingForSos(sosId: Int, ownerKey: String) = flowOf(chats.filter { it.sosId == sosId && it.ownerKey == ownerKey })
+        override suspend fun markFailed(id: String, ownerKey: String) = Unit
+        override suspend fun markRejected(id: String, ownerKey: String, reason: String) = Unit
     }
 }

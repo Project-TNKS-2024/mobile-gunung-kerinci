@@ -7,13 +7,11 @@ import com.dicoding.gunungkerinci.data.local.TnksDatabase
 import com.dicoding.gunungkerinci.data.local.checkpoint.CheckpointLogEntity
 import com.dicoding.gunungkerinci.data.local.sync.SyncDefaults
 import com.dicoding.gunungkerinci.data.local.sync.SyncStatus
-import com.dicoding.gunungkerinci.data.repository.TrackingGpsRepository
 import com.dicoding.gunungkerinci.data.repository.CheckpointSessionStore
 import com.dicoding.gunungkerinci.data.repository.isoWib
 import com.dicoding.gunungkerinci.model.CheckpointQrRequest
 import com.dicoding.gunungkerinci.model.ManualCheckInRequest
 import com.dicoding.gunungkerinci.model.TrackingPhase
-import com.dicoding.gunungkerinci.model.TrackingPointRequest
 import com.dicoding.gunungkerinci.network.ApiConfig
 import com.dicoding.gunungkerinci.network.ApiService
 import com.dicoding.gunungkerinci.pref.UserPreference
@@ -26,6 +24,7 @@ import java.util.UUID
  *  - Urutkan per booking + pendaki: naik dulu, lalu turun, lalu waktu kejadian.
  *  - Turun tidak dikirim sampai summit naik target sudah terkirim (SENT).
  *  - client_event_id dipakai ulang pada retry; replay identik dianggap sukses.
+ *  - GPS pendamping disimpan server dalam transaksi checkpoint yang sama.
  *  - HTTP 409 TIDAK otomatis sukses: parse kode error dan cocokkan identitas canonical.
  */
 class CheckpointSyncWorker(
@@ -57,7 +56,6 @@ class CheckpointSyncWorker(
 
         val api = ApiConfig.getApiService(applicationContext)
         var masihAdaSisa = false
-        val berhasil = mutableListOf<CheckpointLogEntity>()
         val sessions = CheckpointSessionStore(applicationContext)
         // Cache keys include the login token. Old-account events must not be sent as
         // the next person who logs in, even when the worker survives logout.
@@ -100,7 +98,7 @@ class CheckpointSyncWorker(
             val unsent = dependencies.filter { it.syncStatus != SyncStatus.SENT.name }
             if (unsent.isNotEmpty()) {
                 if (unsent.any { it.syncStatus == SyncStatus.REJECTED.name || it.retryCount >= 99 }) {
-                    dao.markPermanentFailure(log.localId)
+                    dao.markPermanentFailure(log.id)
                 } else if (unsent.all { it.retryCount < SyncDefaults.MAX_RETRY }) {
                     masihAdaSisa = true
                 }
@@ -112,38 +110,21 @@ class CheckpointSyncWorker(
             var clientEventId = log.clientEventId
             if (clientEventId.isNullOrBlank()) {
                 clientEventId = UUID.randomUUID().toString()
-                dao.setClientEventId(log.localId, clientEventId)
+                dao.setClientEventId(log.id, clientEventId)
             }
 
-            dao.updateStatus(log.localId, SyncStatus.SYNCING.name)
+            dao.updateStatus(log.id, SyncStatus.SYNCING.name)
             when (val hasil = kirim(api, token, log, clientEventId)) {
                 is CheckpointSyncResult.Sent -> {
-                    dao.markSent(log.localId, hasil.serverId)
-                    berhasil += log
+                    dao.markSent(log.id, hasil.serverId)
                 }
                 is CheckpointSyncResult.Retry -> {
-                    dao.markFailed(log.localId)
+                    dao.markFailed(log.id)
                     masihAdaSisa = true
                 }
-                is CheckpointSyncResult.Rejected -> dao.markPermanentFailure(log.localId)
-                is CheckpointSyncResult.WaitingForSummit -> dao.markPermanentFailure(log.localId)
+                is CheckpointSyncResult.Rejected -> dao.markPermanentFailure(log.id)
+                is CheckpointSyncResult.WaitingForSummit -> dao.markPermanentFailure(log.id)
             }
-        }
-
-        val titik = berhasil.mapNotNull { log ->
-            val lat = log.latitude ?: return@mapNotNull null
-            val lon = log.longitude ?: return@mapNotNull null
-            TrackingPointRequest(
-                latitude = lat,
-                longitude = lon,
-                altitude = log.altitude,
-                accuracy = log.accuracy,
-                batteryLevel = log.batteryLevel,
-                recordedAt = isoWib(log.checkedAt)
-            )
-        }
-        if (titik.isNotEmpty()) {
-            runCatching { TrackingGpsRepository(api).kirimTitikBatch(token, titik) }
         }
 
         return if (masihAdaSisa) Result.retry() else Result.success()
@@ -168,7 +149,11 @@ class CheckpointSyncWorker(
                         longitude = log.longitude,
                         phase = log.phase,
                         clientEventId = clientEventId,
-                        recordedAt = recordedAt
+                        recordedAt = recordedAt,
+                        altitude = log.altitude,
+                        accuracy = log.accuracy,
+                        batteryLevel = log.batteryLevel,
+                        positionRecordedAt = log.locationRecordedAt?.let(::isoWib)
                     )
                 )
                 classifyCheckpointResponse(response, log, clientEventId)
@@ -184,11 +169,16 @@ class CheckpointSyncWorker(
                         bearer,
                         ManualCheckInRequest(
                             postId = log.postId,
+                            pendakiId = log.pendakiId,
                             latitude = latitude,
                             longitude = longitude,
                             phase = log.phase,
                             clientEventId = clientEventId,
-                            recordedAt = recordedAt
+                            recordedAt = recordedAt,
+                            altitude = log.altitude,
+                            accuracy = log.accuracy,
+                            batteryLevel = log.batteryLevel,
+                            positionRecordedAt = log.locationRecordedAt?.let(::isoWib)
                         )
                     )
                     classifyCheckpointResponse(response, log, clientEventId)

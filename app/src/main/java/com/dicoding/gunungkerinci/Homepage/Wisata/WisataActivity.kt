@@ -60,8 +60,8 @@ class WisataActivity : AppCompatActivity() {
                     val wisataList = mutableListOf<WisaataaItem>()
                     result?.data?.forEach { destinasi ->
                         val imageUrl =
-                            if (destinasi.gambar_destinasi.isNotEmpty()) {
-                                "https://tnks.satriabahari.my.id/${destinasi.gambar_destinasi[0].src}"
+                            if (destinasi.gambarDestinasi.isNotEmpty()) {
+                                "https://tnks.satriabahari.my.id/${destinasi.gambarDestinasi[0].src}"
                             } else {
                                 ""
                             }

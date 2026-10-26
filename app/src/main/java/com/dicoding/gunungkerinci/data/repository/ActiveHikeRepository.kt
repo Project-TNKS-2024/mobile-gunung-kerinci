@@ -56,8 +56,8 @@ internal class ActiveHikeRepository(
         val body = response.body()
         if (!response.isSuccessful || body?.success != true) error("Gagal memuat identitas pendaki")
         IdentitasSaya(
-            userId = body.data?.id_user,
-            pendakiIds = body.data?.pendaki_ids.orEmpty().toSet()
+            userId = body.data?.userId,
+            pendakiIds = body.data?.pendakiIds.orEmpty().toSet()
         ).also { sessionStore?.saveIdentity(token, it) }
     }.getOrElse { error ->
         if (error is java.io.IOException) sessionStore?.readIdentity(token) ?: IdentitasSaya(null, emptySet())

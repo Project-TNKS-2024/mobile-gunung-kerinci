@@ -5,111 +5,90 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.dicoding.gunungkerinci.data.local.TnksDatabase
 import com.dicoding.gunungkerinci.data.local.sos.PendingChatEntity
+import com.dicoding.gunungkerinci.data.repository.SosSessionStore
 import com.dicoding.gunungkerinci.network.ApiConfig
 import com.dicoding.gunungkerinci.network.ApiService
 import com.dicoding.gunungkerinci.pref.UserPreference
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import kotlinx.coroutines.CancellationException
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 
-/**
- * Kirim antrean pesan chat darurat yang tersimpan saat offline.
- * Tidak ada batas percobaan: berhentinya cuma kalau terkirim atau ditolak server.
- */
-class PendingChatSyncWorker(
-    appContext: Context,
-    params: WorkerParameters
-) : CoroutineWorker(appContext, params) {
-
+class PendingChatSyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        val dao = TnksDatabase.getInstance(applicationContext).pendingChatDao()
-        val antrean = dao.getPendingSync()
-        // Antrean kosong: tidak ada kerjaan, sudahi sebelum cek login.
-        if (antrean.isEmpty()) return Result.success()
-
         val token = UserPreference(applicationContext).getToken().orEmpty()
-        if (token.isBlank()) return Result.retry() // belum login, coba lagi nanti
-
+        if (token.isBlank()) return Result.retry()
         val api = ApiConfig.getApiService(applicationContext)
-        var masihAdaSisa = false
-
-        for (chat in antrean) {
-            when (kirim(api, token, chat)) {
-                is Hasil.Sukses -> {
-                    dao.delete(chat.localId)
-                    bersihkanFile(chat)
+        val sessions = SosSessionStore(applicationContext)
+        val owner = sessions.resolveOwner(token, api) ?: return Result.retry()
+        val dao = TnksDatabase.getInstance(applicationContext).pendingChatDao()
+        val queue = dao.getPendingSync(owner)
+        if (queue.isEmpty()) return Result.success()
+        val active = try {
+            val response = api.getActiveSos("Bearer ${token.removePrefix("Bearer ").trim()}")
+            if (!sessions.isCurrent(token)) return Result.retry()
+            if (response.code() in setOf(401, 408, 429) || response.code() >= 500) return Result.retry()
+            if (response.isSuccessful && response.body()?.success != true) return Result.retry()
+            if (!response.isSuccessful && response.code() !in setOf(403, 404)) return Result.retry()
+            response.body()?.data.also { sessions.saveActive(token, it) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return Result.retry()
+        }
+        var retry = false
+        for (chat in queue) {
+            if (!sessions.isCurrent(token)) return Result.retry()
+            if (active == null || active.id != chat.sosId || active.status !in setOf("active", "acknowledged", "dispatched")) {
+                dao.markRejected(chat.id, owner, "Sesi SOS sudah tidak aktif. Pesan belum terkirim.")
+                continue
+            }
+            when (val outcome = send(api, token, chat)) {
+                Outcome.Sent -> {
+                    dao.delete(chat.id, owner)
+                    if (chat.type == "image") runCatching { File(chat.imagePath.orEmpty()).delete() }
                 }
-                is Hasil.Sementara -> {
-                    dao.markFailed(chat.localId)
-                    masihAdaSisa = true
+                Outcome.Retry -> {
+                    dao.markFailed(chat.id, owner)
+                    retry = true
                 }
-                is Hasil.Permanen -> {
-                    dao.delete(chat.localId)
-                    bersihkanFile(chat)
-                }
+                is Outcome.Rejected -> dao.markRejected(chat.id, owner, outcome.reason)
             }
         }
-
-        return if (masihAdaSisa) Result.retry() else Result.success()
+        return if (retry) Result.retry() else Result.success()
     }
 
-    private suspend fun kirim(api: ApiService, token: String, chat: PendingChatEntity): Hasil = runCatching {
-        val bearer = if (token.startsWith("Bearer ")) token else "Bearer $token"
-        val response = if (chat.type == TYPE_IMAGE) {
-            val file = File(chat.imagePath.orEmpty())
-            if (!file.exists()) return@runCatching Hasil.Permanen
-            val mime = if (file.name.lowercase().endsWith(".png")) "image/png" else "image/jpeg"
-            val part = MultipartBody.Part.createFormData(
-                "image", file.name, file.asRequestBody(mime.toMediaTypeOrNull())
-            )
-            api.sendSosChat(
-                bearer, chat.sosId,
-                type = "image".toRequestBody(TEXT),
-                content = chat.content?.toRequestBody(TEXT),
-                image = part
-            )
-        } else {
-            api.sendSosChat(
-                bearer, chat.sosId,
-                type = "text".toRequestBody(TEXT),
-                content = chat.content.orEmpty().toRequestBody(TEXT),
-                image = null
-            )
-        }
-        klasifikasi(response.isSuccessful, response.code())
-    }.getOrElse { error ->
-        if (error is java.io.IOException) Hasil.Sementara else Hasil.Permanen
-    }
-
-    private fun klasifikasi(success: Boolean, code: Int): Hasil = when {
-        success -> Hasil.Sukses
-        code == HTTP_TOO_MANY_REQUESTS -> Hasil.Sementara // rate limit, coba lagi nanti
-        code == HTTP_FORBIDDEN || code == HTTP_NOT_FOUND || code == HTTP_UNPROCESSABLE ->
-            Hasil.Permanen
-        else -> Hasil.Sementara // 5xx dan lainnya
-    }
-
-    /** Hapus file gambar yang sudah tidak dipakai. */
-    private fun bersihkanFile(chat: PendingChatEntity) {
-        if (chat.type == TYPE_IMAGE) {
-            runCatching { File(chat.imagePath.orEmpty()).delete() }
+    private suspend fun send(api: ApiService, token: String, chat: PendingChatEntity): Outcome {
+        return try {
+            val text = "text/plain".toMediaType()
+            val image = if (chat.type == "image") {
+                val file = File(chat.imagePath.orEmpty())
+                if (!file.isFile) return Outcome.Rejected("Foto tidak ditemukan. Pesan belum terkirim.")
+                val mime = if (file.extension.equals("png", true)) "image/png" else "image/jpeg"
+                MultipartBody.Part.createFormData("image", file.name, file.asRequestBody(mime.toMediaType()))
+            } else null
+            val response = api.sendSosChat("Bearer ${token.removePrefix("Bearer ").trim()}", chat.sosId,
+                chat.type.toRequestBody(text), chat.content?.toRequestBody(text), image)
+            if (response.isSuccessful && response.body()?.success == true && response.body()?.data != null) Outcome.Sent
+            else when (response.code()) {
+                403 -> Outcome.Rejected("Akses percakapan ditolak server. Pesan belum terkirim.")
+                404 -> Outcome.Rejected("Percakapan SOS tidak ditemukan. Pesan belum terkirim.")
+                409, 422 -> Outcome.Rejected("Sesi atau pesan ditolak server. Pesan belum terkirim.")
+                else -> Outcome.Retry
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (error is java.io.IOException) Outcome.Retry
+            else Outcome.Rejected("Pesan belum terkirim: ${error.message ?: "proses gagal"}.")
         }
     }
 
-    private sealed interface Hasil {
-        data object Sukses : Hasil
-        data object Sementara : Hasil
-        data object Permanen : Hasil
-    }
-
-    private companion object {
-        const val TYPE_IMAGE = "image"
-        const val HTTP_FORBIDDEN = 403
-        const val HTTP_NOT_FOUND = 404
-        const val HTTP_TOO_MANY_REQUESTS = 429
-        const val HTTP_UNPROCESSABLE = 422
-        val TEXT = "text/plain".toMediaTypeOrNull()
+    private sealed interface Outcome {
+        data object Sent : Outcome
+        data object Retry : Outcome
+        data class Rejected(val reason: String) : Outcome
     }
 }

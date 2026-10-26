@@ -102,9 +102,14 @@ internal fun SosConfirmDialog(
                 Spacer(Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss, enabled = !isSending) {
+                    TextButton(
+                        onClick = onDismiss,
+                        enabled = !isSending,
+                        modifier = Modifier.height(56.dp)
+                    ) {
                         Text("Batal", color = Color(0xFF667085))
                     }
                     Spacer(Modifier.size(8.dp))

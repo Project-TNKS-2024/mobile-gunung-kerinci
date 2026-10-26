@@ -15,13 +15,15 @@ internal class GpsCheckInRepository(private val api: ApiService) {
         token: String,
         latitude: Double,
         longitude: Double,
-        accuracy: Double? = null
+        accuracy: Double? = null,
+        pendakiId: String? = null
     ): Result<GpsCheckData> = runCatching {
         val bearer = if (token.startsWith("Bearer ")) token else "Bearer $token"
         val response = api.checkNearbyPostGps(
             bearer,
             GpsCheckRequest(
                 latitude = latitude,
+                pendakiId = pendakiId,
                 longitude = longitude,
                 accuracy = accuracy
             )

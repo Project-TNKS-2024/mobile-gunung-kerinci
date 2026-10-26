@@ -89,8 +89,8 @@ class ProfileKataSandiActivity : AppCompatActivity() {
         val token = "Bearer ${getToken()}"
 
         val body = GantiPasswordRequest(
-            password_baru = passBaru,
-            password_baru_confirmation = passKonf
+            passwordBaru = passBaru,
+            passwordBaruConfirmation = passKonf
         )
 
         lifecycleScope.launch {

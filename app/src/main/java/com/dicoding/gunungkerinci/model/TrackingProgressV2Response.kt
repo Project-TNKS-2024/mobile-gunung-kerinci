@@ -50,6 +50,10 @@ data class TrackingVisitV2(
     @SerializedName("urutan") val urutan: Int,
     @SerializedName("is_summit") val isSummit: Boolean = false,
     @SerializedName("completed") val completed: Boolean,
+    /** Status turunan backend: completed / skipped / upcoming. */
+    @SerializedName("status") val status: String? = null,
+    /** Kunjungan tepat setelah posisi terjauh yang tercatat. */
+    @SerializedName("is_next") val isNext: Boolean = false,
     @SerializedName("checkpoint_log_id") val checkpointLogId: Int? = null,
     @SerializedName("checked_at") val checkedAt: String? = null,
     @SerializedName("method") val method: String? = null,
@@ -58,7 +62,6 @@ data class TrackingVisitV2(
     @SerializedName("next_visit_key") val nextVisitKey: String? = null,
     @SerializedName("distance_to_next_m") val distanceToNextM: Int? = null,
     @SerializedName("estimated_time_to_next_minutes") val estimatedTimeToNextMinutes: Int? = null,
-    @SerializedName("estimate_is_dummy") val estimateIsDummy: Boolean = false
 )
 
 

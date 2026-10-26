@@ -42,11 +42,12 @@ class PesanDaruratFragment : Fragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val api = ApiConfig.getApiService(requireContext())
+        val sessions = com.dicoding.gunungkerinci.data.repository.SosSessionStore(requireContext())
         viewModel = ViewModelProvider(
             this,
             SosChatViewModelFactory(
-                sosChatRepository = SosChatRepository(api, TnksDatabase.getInstance(requireContext()).pendingChatDao()),
-                sosRepository = SosRepository(api),
+                sosChatRepository = SosChatRepository(api, TnksDatabase.getInstance(requireContext()).pendingChatDao(), sessions),
+                sosRepository = SosRepository(api, sessions = sessions),
                 syncScheduler = SyncScheduler(requireContext())
             )
         )[SosChatViewModel::class.java]

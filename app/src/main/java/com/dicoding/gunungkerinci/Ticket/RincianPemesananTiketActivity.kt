@@ -161,16 +161,16 @@ class RincianPemesananTiketActivity : AppCompatActivity() {
             "${data.pendakis.size} Orang"
 
         binding.tvGerbangMasuk.text =
-            data.gate_masuk.nama
+            data.gateMasuk.nama
 
         binding.tvGerbangKeluar.text =
-            data.gate_keluar.nama
+            data.gateKeluar.nama
 
         binding.tvTanggalMasuk.text =
-            formatTanggal(data.tanggal_masuk)
+            formatTanggal(data.tanggalMasuk)
 
         binding.tvTanggalKeluar.text =
-            formatTanggal(data.tanggal_keluar)
+            formatTanggal(data.tanggalKeluar)
 
 
         // =========================
@@ -218,8 +218,8 @@ class RincianPemesananTiketActivity : AppCompatActivity() {
             }
 
             val namaKetua = ketua?.let {
-                "${it.biodata.first_name.orEmpty()} " +
-                        it.biodata.last_name.orEmpty()
+                "${it.biodata.firstName.orEmpty()} " +
+                        it.biodata.lastName.orEmpty()
             }?.trim().orEmpty()
 
             binding.tvKetua.text =
@@ -257,17 +257,17 @@ class RincianPemesananTiketActivity : AppCompatActivity() {
             // HARGA WNI & WNA
             // =========================
 
-            val hargaWNI = data.gktiket?.tiket_pendaki
+            val hargaWNI = data.gktiket?.tiketPendaki
                 ?.firstOrNull {
-                    it.kategori_pendaki.equals(
+                    it.kategoriPendaki.equals(
                         "wni",
                         ignoreCase = true
                     )
                 }
 
-            val hargaWNA = data.gktiket?.tiket_pendaki
+            val hargaWNA = data.gktiket?.tiketPendaki
                 ?.firstOrNull {
-                    it.kategori_pendaki.equals(
+                    it.kategoriPendaki.equals(
                         "wna",
                         ignoreCase = true
                     )
@@ -278,30 +278,30 @@ class RincianPemesananTiketActivity : AppCompatActivity() {
             // HARGA MASUK
             // =========================
             val hargaMasukWNI =
-                hargaWNI?.harga_masuk_wk ?: 0
+                hargaWNI?.hargaMasukWk ?: 0
 
             val hargaMasukWNA =
-                hargaWNA?.harga_masuk_wk ?: 0
+                hargaWNA?.hargaMasukWk ?: 0
 
 
             // =========================
             // HARGA BERKEMAH
             // =========================
             val hargaBerkemahWNI =
-                hargaWNI?.harga_kemah ?: 0
+                hargaWNI?.hargaKemah ?: 0
 
             val hargaBerkemahWNA =
-                hargaWNA?.harga_kemah ?: 0
+                hargaWNA?.hargaKemah ?: 0
 
 
             // =========================
             // HARGA HIKING / CLIMBING
             // =========================
             val hargaHikingWNI =
-                hargaWNI?.harga_traking ?: 0
+                hargaWNI?.hargaTraking ?: 0
 
             val hargaHikingWNA =
-                hargaWNA?.harga_traking ?: 0
+                hargaWNA?.hargaTraking ?: 0
 
 
             // =========================
@@ -390,7 +390,7 @@ class RincianPemesananTiketActivity : AppCompatActivity() {
             // TOTAL PEMBAYARAN
             // =========================
             binding.ttlPembayaran.text =
-                formatRupiah(data.total_pembayaran)
+                formatRupiah(data.totalPembayaran)
         }
 
 
@@ -398,10 +398,10 @@ class RincianPemesananTiketActivity : AppCompatActivity() {
         // HARI & MALAM
         // =========================
         binding.ttlHari.text =
-            "${data.total_hari} Hari"
+            "${data.totalHari} Hari"
 
         binding.ttlMalam.text =
-            "${if (data.total_hari > 0) data.total_hari - 1 else 0} Malam"
+            "${if (data.totalHari > 0) data.totalHari - 1 else 0} Malam"
     }
 
     private fun tampilkanAnggota(data: BookingDetailData) {
@@ -438,8 +438,8 @@ class RincianPemesananTiketActivity : AppCompatActivity() {
 
             val namaPendaki =
                 listOfNotNull(
-                    pendaki.biodata.first_name,
-                    pendaki.biodata.last_name
+                    pendaki.biodata.firstName,
+                    pendaki.biodata.lastName
                 ).joinToString(" ")
 
             val textView =

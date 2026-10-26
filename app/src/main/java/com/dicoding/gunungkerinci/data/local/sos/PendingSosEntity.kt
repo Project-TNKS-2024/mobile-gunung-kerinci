@@ -1,18 +1,21 @@
 package com.dicoding.gunungkerinci.data.local.sos
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.PrimaryKey
 import com.dicoding.gunungkerinci.data.local.sync.SyncStatus
 
 /** SOS yang menunggu dikirim ke server. */
 @Entity(tableName = "pending_sos")
 data class PendingSosEntity(
-    @PrimaryKey val localId: String,
+    @PrimaryKey val id: String,
     val latitude: Double,
     val longitude: Double,
     val severity: String,
     val message: String?,
-    val createdAt: Long,
-    val syncStatus: String = SyncStatus.PENDING.name,
-    val retryCount: Int = 0
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "sync_status") val syncStatus: String = SyncStatus.PENDING.name,
+    @ColumnInfo(name = "retry_count") val retryCount: Int = 0,
+    @ColumnInfo(name = "owner_key", defaultValue = "''") val ownerKey: String = "",
+    @ColumnInfo(name = "rejection_reason") val rejectionReason: String? = null
 )

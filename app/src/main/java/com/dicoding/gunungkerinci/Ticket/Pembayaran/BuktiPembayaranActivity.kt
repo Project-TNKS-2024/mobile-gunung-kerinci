@@ -162,7 +162,7 @@ class BuktiPembayaranActivity : AppCompatActivity() {
 
                 Log.d(
                     "STATUS_PEMBAYARAN",
-                    "Metode: ${pembayaran.payment_method}"
+                    "Metode: ${pembayaran.paymentMethod}"
                 )
 
                 Log.d(
@@ -318,7 +318,7 @@ class BuktiPembayaranActivity : AppCompatActivity() {
         // ==============================
 
         binding.tvGerbangMasuk.text =
-            booking.gate_masuk.nama
+            booking.gateMasuk.nama
 
 
         // ==============================
@@ -326,7 +326,7 @@ class BuktiPembayaranActivity : AppCompatActivity() {
         // ==============================
 
         binding.tvGerbangKeluar.text =
-            booking.gate_keluar.nama
+            booking.gateKeluar.nama
 
 
         // ==============================
@@ -335,7 +335,7 @@ class BuktiPembayaranActivity : AppCompatActivity() {
 
         binding.tvTanggalMasuk.text =
             formatTanggal(
-                booking.tanggal_masuk
+                booking.tanggalMasuk
             )
 
 
@@ -345,7 +345,7 @@ class BuktiPembayaranActivity : AppCompatActivity() {
 
         binding.tvTanggalKeluar.text =
             formatTanggal(
-                booking.tanggal_keluar
+                booking.tanggalKeluar
             )
 
 

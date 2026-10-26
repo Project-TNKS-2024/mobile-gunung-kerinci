@@ -15,5 +15,6 @@ data class TiketModel(
     val tanggalMasuk: String,
     val tanggalKeluar: String,
     val kodePemesanan: String,
-    val qrBitmap: Bitmap?
+    val qrBitmap: Bitmap?,
+    val pendakiId: String = ""
 )

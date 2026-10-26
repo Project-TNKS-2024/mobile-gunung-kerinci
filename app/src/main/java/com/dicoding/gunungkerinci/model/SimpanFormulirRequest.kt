@@ -1,19 +1,21 @@
 package com.dicoding.gunungkerinci.model
 
+import com.google.gson.annotations.SerializedName
+
 data class SimpanFormulirRequest(
-    val id_booking: String,
+    @SerializedName("id_booking") val bookingId: String,
     val action: String,
     val formulir: List<FormulirItem>,
-    val barang_bawaan: List<BarangBawaan>
+    @SerializedName("barang_bawaan") val barangBawaan: List<BarangBawaan>
 )
 
 data class FormulirItem(
-    val id_pendaki: String,
-    val kode_bio: String,
-    val no_hp_darurat: String
+    @SerializedName("id_pendaki") val pendakiId: String,
+    @SerializedName("kode_bio") val kodeBio: String,
+    @SerializedName("no_hp_darurat") val noHpDarurat: String
 )
 
 data class BarangBawaan(
-    val nama_barang: String,
+    @SerializedName("nama_barang") val namaBarang: String,
     val jumlah: Int
 )

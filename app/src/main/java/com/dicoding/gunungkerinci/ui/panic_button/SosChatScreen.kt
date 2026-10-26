@@ -122,6 +122,7 @@ internal fun SosChatScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             if (uiState.isSending) Text(if (uiState.isPreparingImage) "Menyiapkan foto…" else "Mengirim pesan…")
+            uiState.sessionInfo?.let { InfoBanner(it) }
             when {
                 uiState.isLoading && uiState.messages.isEmpty() && uiState.queuedMessages.isEmpty() -> LoadingState()
                 uiState.messages.isEmpty() && uiState.queuedMessages.isEmpty() ->
@@ -138,7 +139,7 @@ internal fun SosChatScreen(
                         items(uiState.messages, key = { it.id }) { message ->
                             MessageBubble(message)
                         }
-                        items(uiState.queuedMessages, key = { it.localId }) { queued ->
+                        items(uiState.queuedMessages, key = { it.id }) { queued ->
                             QueuedBubble(queued)
                         }
                         item { Spacer(Modifier.height(8.dp)) }
@@ -346,7 +347,7 @@ private fun QueuedBubble(queued: QueuedChatUi) {
             modifier = Modifier
                 .widthIn(max = 280.dp)
                 .background(
-                    color = SoftBlue,
+                    color = if (queued.rejected) DangerRed.copy(alpha = 0.10f) else SoftBlue,
                     shape = RoundedCornerShape(
                         topStart = 18.dp, topEnd = 18.dp,
                         bottomStart = 4.dp, bottomEnd = 18.dp
@@ -373,8 +374,8 @@ private fun QueuedBubble(queued: QueuedChatUi) {
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "◷ Menunggu koneksi",
-                color = Color(0xFF98A2B3),
+                text = if (queued.rejected) queued.rejectionReason ?: "Pesan ditolak, belum terkirim." else "◷ Menunggu koneksi",
+                color = if (queued.rejected) DangerRed else Color(0xFF98A2B3),
                 fontSize = 10.sp
             )
         }

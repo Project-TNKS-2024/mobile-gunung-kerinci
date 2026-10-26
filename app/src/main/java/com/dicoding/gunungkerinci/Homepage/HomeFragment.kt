@@ -164,7 +164,7 @@ class HomeFragment : Fragment() {
             // View bisa sudah hancur saat GPS menjawab.
             if (!isAdded || _binding !== requestBinding) return@cariSekarang
             if (lokasi == null) {
-                peringatanDiniViewModel.gagalCariLokasi("Sinyal lokasi belum dapat. Coba lagi sebentar.")
+                peringatanDiniViewModel.gagalCariLokasi("Lokasi Anda belum ditemukan. Pastikan GPS aktif, lalu coba lagi.")
                 return@cariSekarang
             }
             peringatanDiniViewModel.updateLastLocation(
@@ -215,7 +215,7 @@ class HomeFragment : Fragment() {
                 val response = ApiConfig.getApiService(requireContext()).getProfile("Bearer $token")
                 if (_binding !== requestBinding || !response.isSuccessful) return@launch
                 val profile = response.body()?.data ?: return@launch
-                val name = listOfNotNull(profile.first_name, profile.last_name)
+                val name = listOfNotNull(profile.firstName, profile.lastName)
                     .map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
                 if (name.isNotEmpty()) {
                     requestBinding.halo.text = "Halo,"
@@ -263,8 +263,8 @@ class HomeFragment : Fragment() {
                     result?.data?.forEach { destinasi ->
 
                         val imageUrl =
-                            if (destinasi.gambar_destinasi.isNotEmpty()) {
-                                "https://tnks.satriabahari.my.id/${destinasi.gambar_destinasi[0].src}"
+                            if (destinasi.gambarDestinasi.isNotEmpty()) {
+                                "https://tnks.satriabahari.my.id/${destinasi.gambarDestinasi[0].src}"
                             } else {
                                 ""
                             }

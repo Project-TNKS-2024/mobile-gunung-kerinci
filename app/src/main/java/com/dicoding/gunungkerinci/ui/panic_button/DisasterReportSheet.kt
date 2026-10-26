@@ -24,6 +24,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.dicoding.gunungkerinci.ui.components.ProcessIndicator
 import androidx.compose.runtime.Composable
@@ -31,15 +32,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.toRequestBody
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val PrimaryBlue = Color(0xFF0169BF)
 private val ErrorRed = Color(0xFFF84233)
@@ -50,7 +53,8 @@ private val ErrorRed = Color(0xFFF84233)
 internal fun DisasterReportSheet(
     uiState: DisasterReportUiState,
     onDismiss: () -> Unit,
-    onSubmit: (potensi: String, deskripsi: String, lokasi: String, lampiran: suspend () -> MultipartBody.Part?) -> Unit
+    onRequestLocation: () -> Unit,
+    onSubmit: (potensi: String, deskripsi: String, lokasi: String, lampiran: Uri?, mime: String?) -> Unit
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -64,6 +68,16 @@ internal fun DisasterReportSheet(
     var lampiranName by remember { mutableStateOf("") }
     var lampiranMime by remember { mutableStateOf<String?>(null) }
     var lampiranSize by remember { mutableStateOf(0L) }
+    val saved = uiState.savedReportId != null
+    val editable = !uiState.isSending && !saved
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(uiState.location) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+    LaunchedEffect(Unit) { onRequestLocation() }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         lampiranUri = uri
@@ -87,17 +101,40 @@ internal fun DisasterReportSheet(
             Text("Laporkan Potensi Bencana", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = PrimaryBlue)
             Spacer(Modifier.height(16.dp))
 
-            FormField("Potensi Bencana", "Contoh: Tanah Longsor", potensi) { potensi = it }
+            FormField("Potensi Bencana", "Contoh: Tanah Longsor", potensi, enabled = editable) { potensi = it }
             Spacer(Modifier.height(8.dp))
-            FormField("Deskripsi Lengkap", "Jelaskan apa yang terjadi", deskripsi, minLines = 3) { deskripsi = it }
+            FormField("Deskripsi Lengkap", "Jelaskan apa yang terjadi", deskripsi, minLines = 3, enabled = editable) { deskripsi = it }
             Spacer(Modifier.height(8.dp))
-            FormField("Lokasi", "Deskripsikan lokasi dengan rinci", lokasi, minLines = 3) { lokasi = it }
+            FormField("Lokasi", "Deskripsikan lokasi dengan rinci", lokasi, minLines = 3, enabled = editable) { lokasi = it }
             Spacer(Modifier.height(8.dp))
 
-            LampiranField(name = lampiranName, onPick = { if (!uiState.isSending) picker.launch("image/*") })
+            Text("Koordinat lokasi Anda", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text("GPS dapat bekerja tanpa internet. Pastikan Anda berada di lokasi kejadian.", fontSize = 13.sp)
+            val location = uiState.location
+            when {
+                uiState.isLocating -> ProcessIndicator("Mencari lokasi GPS…")
+                location != null -> {
+                    Text(String.format(Locale.US, "Lat: %.6f\nLon: %.6f", location.latitude, location.longitude), fontSize = 14.sp)
+                    val seconds = ((now - location.time) / 1000).coerceAtLeast(0)
+                    Text("Diambil $seconds detik lalu" + if (location.hasAccuracy()) " · Akurasi ±${location.accuracy.toInt()} m" else " · Akurasi tidak tersedia", fontSize = 12.sp)
+                    if (!saved && seconds > 300) Text("Lokasi sudah terlalu lama. Ambil lokasi kembali.", color = ErrorRed, fontSize = 13.sp)
+                }
+                else -> Text(uiState.locationError ?: "Lokasi belum tersedia.", color = ErrorRed, fontSize = 13.sp)
+            }
+            TextButton(onClick = onRequestLocation, enabled = editable && !uiState.isLocating) {
+                Text("Ambil lokasi")
+            }
+            Spacer(Modifier.height(8.dp))
+            LampiranField(name = lampiranName, onPick = { if (editable) picker.launch("image/*") })
 
             val tampilError = error ?: uiState.errorMessage
-            val tampilSukses = uiState.successMessage
+            val savedReport = uiState.localReports.firstOrNull { it.id == uiState.savedReportId }
+            val tampilSukses = when (savedReport?.syncStatus) {
+                "SENT" -> "Laporan bencana sudah terkirim."
+                "REJECTED" -> null
+                "SYNCING" -> "Laporan tersimpan di HP dan sedang dikirim."
+                else -> uiState.successMessage
+            }
             if (tampilError != null) {
                 Spacer(Modifier.height(12.dp))
                 Text(tampilError, fontSize = 13.sp, color = ErrorRed)
@@ -117,19 +154,33 @@ internal fun DisasterReportSheet(
                         return@Button
                     }
                     error = null
-                    val uri = lampiranUri
-                    val name = lampiranName
-                    val mime = lampiranMime
-                    onSubmit(potensi, deskripsi, lokasi) { uri?.toPart(context, name, mime) }
+                    onSubmit(potensi, deskripsi, lokasi, lampiranUri, lampiranMime)
                 },
-                enabled = !uiState.isSending,
+                enabled = editable && !uiState.isLocating && uiState.location != null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
             ) {
-                if (uiState.isSending) ProcessIndicator(if (uiState.isPreparingAttachment) "Menyiapkan lampiran…" else "Mengirim laporan…") else Text("Kirim", fontSize = 16.sp, color = Color.White)
+                if (uiState.isSending) ProcessIndicator("Menyimpan laporan…") else Text(if (saved) "Laporan tersimpan" else "Simpan dan kirim", fontSize = 16.sp, color = Color.White)
+            }
+            Text("Laporan disimpan di HP terlebih dahulu, lalu dikirim otomatis saat internet tersedia.", fontSize = 12.sp)
+            if (uiState.localReports.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Text("Status laporan dari HP ini", fontWeight = FontWeight.SemiBold)
+                uiState.localReports.forEach { report ->
+                    val status = when (report.syncStatus) {
+                        "SENT" -> "Sudah terkirim"
+                        "SYNCING" -> "Sedang dikirim"
+                        "REJECTED" -> report.rejectionReason ?: "Ditolak server"
+                        else -> "Tersimpan di HP · Menunggu pengiriman"
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    val time = SimpleDateFormat("dd MMM HH:mm", Locale.forLanguageTag("id-ID")).format(Date(report.createdAt))
+                    Text("${report.potensiBencana} · $time", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(status, fontSize = 12.sp, color = if (report.syncStatus == "REJECTED") ErrorRed else PrimaryBlue)
+                }
             }
         }
     }
@@ -141,6 +192,7 @@ private fun FormField(
     placeholder: String,
     value: String,
     minLines: Int = 1,
+    enabled: Boolean = true,
     onValueChange: (String) -> Unit
 ) {
     Column {
@@ -152,6 +204,7 @@ private fun FormField(
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = value,
+            enabled = enabled,
             onValueChange = onValueChange,
             minLines = minLines,
             placeholder = { Text(placeholder, color = Color(0xFFCCCCCC)) },
@@ -214,12 +267,4 @@ private fun android.content.Context.getFileSize(uri: Uri): Long {
         if (idx >= 0 && cursor.moveToFirst()) return cursor.getLong(idx)
     }
     return 0L
-}
-
-private fun Uri.toPart(context: android.content.Context, name: String, mime: String?): MultipartBody.Part? {
-    val bytes = context.contentResolver.openInputStream(this)?.use { it.readBytes() }
-        ?: throw java.io.IOException("Lampiran gagal dibaca. Pilih foto dan coba lagi.")
-    val fileName = name.ifBlank { "lampiran_bencana.jpg" }
-    val body = bytes.toRequestBody((mime ?: "image/jpeg").toMediaTypeOrNull())
-    return MultipartBody.Part.createFormData("lampiran", fileName, body)
 }

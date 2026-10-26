@@ -54,6 +54,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private var selectedTab by mutableStateOf(NavTab.BERANDA)
     private var pendingSosSeverity: String? = null
+    private val reportPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) findReportLocation()
+        else disasterReportViewModel.locationUnavailable("Izin lokasi presisi diperlukan. Aktifkan melalui pengaturan izin aplikasi, lalu tekan Ambil lokasi.")
+    }
     private val warningPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startWarningMonitoring() else Toast.makeText(
             this, "Notifikasi bahaya belum aktif. Aktifkan melalui pengaturan notifikasi aplikasi.", Toast.LENGTH_LONG
@@ -105,6 +109,8 @@ class MainActivity : AppCompatActivity() {
         if (!WarningMonitoring.running.value) startWarningMonitoring()
         if (!UserPreference(this).getToken().isNullOrBlank()) {
             TicketReminderScheduler.schedule(this)
+            SyncScheduler(applicationContext).scheduleDisasterReportSync()
+            disasterReportViewModel.observeReports(UserPreference(this).getToken().orEmpty())
         }
     }
 
@@ -134,7 +140,8 @@ class MainActivity : AppCompatActivity() {
         PanicButtonViewModelFactory(
             sosRepository = SosRepository(
                 api = api,
-                pendingSosDao = TnksDatabase.getInstance(applicationContext).pendingSosDao()
+                pendingSosDao = TnksDatabase.getInstance(applicationContext).pendingSosDao(),
+                sessions = com.dicoding.gunungkerinci.data.repository.SosSessionStore(applicationContext)
             ),
             syncScheduler = SyncScheduler(applicationContext),
             sosCallRepository = SosCallRepository(api)
@@ -143,7 +150,7 @@ class MainActivity : AppCompatActivity() {
 
     private val disasterReportViewModel: DisasterReportViewModel by viewModels {
         DisasterReportViewModelFactory(
-            DisasterReportRepository(ApiConfig.getApiService(applicationContext))
+            DisasterReportRepository(ApiConfig.getApiService(applicationContext), applicationContext)
         )
     }
 
@@ -254,16 +261,15 @@ class MainActivity : AppCompatActivity() {
                             showReportSheet = false
                             disasterReportViewModel.clearMessages()
                         },
-                        onSubmit = { potensi, deskripsi, lokasi, lampiran ->
-                            val loc = LokasiProvider.lastKnown(this@MainActivity)
+                        onRequestLocation = ::requestReportLocation,
+                        onSubmit = { potensi, deskripsi, lokasi, lampiran, mime ->
                             disasterReportViewModel.submit(
                                 token = UserPreference(this@MainActivity).getToken().orEmpty(),
-                                potensiBencana = potensi,
+                                potensi = potensi,
                                 deskripsi = deskripsi,
                                 lokasi = lokasi,
-                                latitude = loc?.latitude,
-                                longitude = loc?.longitude,
-                                prepareAttachment = lampiran
+                                attachmentUri = lampiran,
+                                attachmentMime = mime
                             )
                         }
                     )
@@ -332,6 +338,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ================= SOS panic button =================
+
+    private fun requestReportLocation() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            findReportLocation()
+        } else reportPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+    }
+
+    private fun findReportLocation() {
+        if (!LokasiProvider.gpsAktif(this)) {
+            disasterReportViewModel.locationUnavailable("GPS belum aktif. Nyalakan GPS, lalu tekan Ambil lokasi.")
+            return
+        }
+        disasterReportViewModel.findLocation {
+            com.dicoding.gunungkerinci.util.ReportLocationProvider.find(applicationContext)
+        }
+    }
 
     private fun kirimSos(severity: String) {
         if (panicButtonViewModel.uiState.value.isSending || panicButtonViewModel.uiState.value.isPreparingLocation || pendingSosSeverity != null) return

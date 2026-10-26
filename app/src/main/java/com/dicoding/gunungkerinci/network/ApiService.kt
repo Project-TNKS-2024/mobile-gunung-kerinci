@@ -155,7 +155,7 @@ interface ApiService {
         @Part("kabupaten_kota") kabupaten: RequestBody?,
         @Part("kecamatan") kecamatan: RequestBody?,
 
-        @Part lampiran_identitas: MultipartBody.Part?
+        @Part lampiranIdentitas: MultipartBody.Part?
     ): Response<BaseResponse<Unit>>
 
 
@@ -325,7 +325,7 @@ interface ApiService {
         @Path("booking_id") bookingId: String
     ): Response<TrackingProgressResponse>
 
-    @GET("api/tracking/posts/{gate_id}")
+    @GET("api/tracking/v2/posts/{gate_id}")
     @Headers("Accept: application/json")
     suspend fun getTrackingPosts(
         @Header("Authorization") token: String,
@@ -424,7 +424,9 @@ interface ApiService {
         @Part("lokasi") lokasi: RequestBody,
         @Part("latitude") latitude: RequestBody?,
         @Part("longitude") longitude: RequestBody?,
-        @Part lampiran: MultipartBody.Part?
+        @Part lampiran: MultipartBody.Part?,
+        @Part("client_event_id") clientEventId: RequestBody? = null,
+        @Part("location_recorded_at") locationRecordedAt: RequestBody? = null
     ): Response<DisasterReportResponse>
 
     @GET("api/sos/disaster-reports")

@@ -9,7 +9,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.dicoding.gunungkerinci.R
 
 class TiketIndividuAdapter(
-    private val listIndividu: List<TiketModel>
+    private val listIndividu: List<TiketModel>,
+    private val onBiayaClick: (String) -> Unit
 ) : RecyclerView.Adapter<TiketIndividuAdapter.ViewHolder>() {
 
     inner class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
@@ -49,6 +50,8 @@ class TiketIndividuAdapter(
         }
 
         holder.imgQr.setImageBitmap(item.qrBitmap)
+        holder.itemView.setOnClickListener { onBiayaClick(item.pendakiId) }
+        holder.itemView.isFocusable = true
     }
 
     override fun getItemCount(): Int = listIndividu.size

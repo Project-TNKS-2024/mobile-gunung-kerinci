@@ -4,77 +4,56 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.dicoding.gunungkerinci.data.local.TnksDatabase
-import com.dicoding.gunungkerinci.data.local.sos.PendingSosEntity
 import com.dicoding.gunungkerinci.data.local.sync.SyncStatus
+import com.dicoding.gunungkerinci.data.repository.SosSessionStore
+import com.dicoding.gunungkerinci.model.SosActiveData
 import com.dicoding.gunungkerinci.model.SosTriggerRequest
 import com.dicoding.gunungkerinci.network.ApiConfig
-import com.dicoding.gunungkerinci.network.ApiService
 import com.dicoding.gunungkerinci.pref.UserPreference
+import kotlinx.coroutines.CancellationException
 
-/**
- * Kirim antrean SOS yang tersimpan saat offline.
- * Tidak ada batas percobaan; aturan coba-ulang ada di [SosQueueRule].
- */
-class PendingSosSyncWorker(
-    appContext: Context,
-    params: WorkerParameters
-) : CoroutineWorker(appContext, params) {
-
+class PendingSosSyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        val dao = TnksDatabase.getInstance(applicationContext).pendingSosDao()
-        // Sisa worker yang mati di tengah kirim.
-        dao.resetStuckSyncing()
-        dao.deleteSent()
-        val antrean = dao.getPendingSync()
-        // Antrean kosong: tidak ada kerjaan, sudahi sebelum cek login.
-        if (antrean.isEmpty()) return Result.success()
-
         val token = UserPreference(applicationContext).getToken().orEmpty()
-        if (token.isBlank()) return Result.retry() // belum login, coba lagi nanti
-
+        if (token.isBlank()) return Result.retry()
         val api = ApiConfig.getApiService(applicationContext)
-        var masihAdaSisa = false
-
-        for (sos in antrean) {
-            dao.updateStatus(sos.localId, SyncStatus.SYNCING.name)
-            when (kirim(api, token, sos)) {
-                is Hasil.Sukses -> dao.markSent(sos.localId)
-                is Hasil.Sementara -> {
-                    dao.markFailed(sos.localId)
-                    masihAdaSisa = true
+        val sessions = SosSessionStore(applicationContext)
+        val owner = sessions.resolveOwner(token, api) ?: return Result.retry()
+        val dao = TnksDatabase.getInstance(applicationContext).pendingSosDao()
+        dao.resetStuckSyncing(owner)
+        dao.deleteSent(owner)
+        var retry = false
+        for (sos in dao.getPendingSync(owner)) {
+            if (!sessions.isCurrent(token)) return Result.retry()
+            dao.updateStatus(sos.id, owner, SyncStatus.SYNCING.name)
+            try {
+                val response = api.triggerSos(
+                    "Bearer ${token.removePrefix("Bearer ").trim()}",
+                    SosTriggerRequest(sos.latitude, sos.longitude, sos.severity.lowercase(), sos.message)
+                )
+                val body = response.body()
+                if (response.isSuccessful && body?.success == true && body.data != null) {
+                    val data = body.data
+                    sessions.saveActive(token, SosActiveData(data.sosId, sos.severity, sos.message, data.status,
+                        sos.latitude, sos.longitude, data.createdAt))
+                    dao.markSent(sos.id, owner)
+                } else if (response.isSuccessful || SosQueueRule.harusKirimUlang(response.code(), null)) {
+                    dao.markFailed(sos.id, owner)
+                    retry = true
+                } else {
+                    dao.markPermanentFailure(sos.id, owner, "SOS ditolak server (HTTP ${response.code()}).")
                 }
-                is Hasil.Permanen -> dao.markPermanentFailure(sos.localId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (SosQueueRule.harusKirimUlang(null, error)) {
+                    dao.markFailed(sos.id, owner)
+                    retry = true
+                } else {
+                    dao.markPermanentFailure(sos.id, owner, "SOS belum terkirim: ${error.message ?: "proses gagal"}.")
+                }
             }
         }
-
-        return if (masihAdaSisa) Result.retry() else Result.success()
-    }
-
-    private suspend fun kirim(
-        api: ApiService,
-        token: String,
-        sos: PendingSosEntity
-    ): Hasil = runCatching {
-        val bearer = if (token.startsWith("Bearer ")) token else "Bearer $token"
-        val response = api.triggerSos(
-            bearer,
-            SosTriggerRequest(
-                latitude = sos.latitude,
-                longitude = sos.longitude,
-                severity = sos.severity.lowercase(),
-                message = sos.message
-            )
-        )
-        if (response.isSuccessful) Hasil.Sukses
-        else if (SosQueueRule.harusKirimUlang(response.code(), null)) Hasil.Sementara
-        else Hasil.Permanen
-    }.getOrElse { error ->
-        if (SosQueueRule.harusKirimUlang(null, error)) Hasil.Sementara else Hasil.Permanen
-    }
-
-    private sealed interface Hasil {
-        data object Sukses : Hasil
-        data object Sementara : Hasil
-        data object Permanen : Hasil
+        return if (retry) Result.retry() else Result.success()
     }
 }

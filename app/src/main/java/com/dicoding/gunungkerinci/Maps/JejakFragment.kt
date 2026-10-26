@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.location.Location
 import android.os.BatteryManager
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -21,11 +22,15 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import com.dicoding.gunungkerinci.data.repository.ActiveHikeRepository 
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import com.dicoding.gunungkerinci.ui.pelacakan_jejak.JejakTimelineMapper
 import kotlinx.coroutines.launch
 import com.dicoding.gunungkerinci.data.repository.CheckpointQrRepository
 import com.dicoding.gunungkerinci.data.repository.GpsCheckInRepository
 import com.dicoding.gunungkerinci.data.repository.ManualCheckInRepository
-import com.dicoding.gunungkerinci.data.repository.TrackingGpsRepository
 import com.dicoding.gunungkerinci.data.repository.TrackingProgressRepository
 import com.dicoding.gunungkerinci.data.repository.TrackingRepository
 import com.dicoding.gunungkerinci.data.repository.CheckpointSessionStore
@@ -43,27 +48,21 @@ import com.journeyapps.barcodescanner.ScanOptions
 class JejakFragment : Fragment() {
 
     private lateinit var viewModel: PelacakanJejakViewModel
+    private var locationRequestId = 0
+    private var locating = false
 
     // QR scanner launcher
     private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
         val raw = result.contents ?: return@registerForActivityResult
-        val loc = LokasiProvider.lastKnown(requireContext())
-        if (loc == null) {
-            // Sesuai aturan: check-in hanya sah bila GPS aktif
-            val pesan = if (LokasiProvider.gpsAktif(requireContext())) {
-                "Sedang mencari sinyal GPS. Coba lagi sebentar."
-            } else {
-                "Aktifkan GPS untuk check-in"
-            }
-            Toast.makeText(requireContext(), pesan, Toast.LENGTH_LONG).show()
-        } else {
+        cariLokasiJejak { loc ->
             viewModel.onQrScanned(
                 rawValue = raw,
                 latitude = loc.latitude,
                 longitude = loc.longitude,
                 altitude = if (loc.hasAltitude()) loc.altitude else null,
                 accuracy = if (loc.hasAccuracy()) loc.accuracy.toDouble() else null,
-                batteryLevel = bateraiPersen()
+                batteryLevel = bateraiPersen(),
+                locationRecordedAt = loc.time
             )
         }
     }
@@ -109,7 +108,6 @@ class JejakFragment : Fragment() {
                 trackingProgressRepository = TrackingProgressRepository(api, sessionStore),
                 gpsCheckInRepository = GpsCheckInRepository(api),
                 manualCheckInRepository = ManualCheckInRepository(api),
-                trackingGpsRepository = TrackingGpsRepository(api),
                 syncScheduler = SyncScheduler(requireContext())
             )
         )[PelacakanJejakViewModel::class.java]
@@ -147,6 +145,9 @@ class JejakFragment : Fragment() {
                 }
 
                 PelacakanJejakScreen(
+                    onOpenHistory = { bookingId ->
+                        startActivity(Intent(requireContext(), com.dicoding.gunungkerinci.ui.pelacakan_jejak.JejakHistoryActivity::class.java).putExtra("booking_id", bookingId))
+                    },
                     onOpenTicket = { bookingId ->
                         startActivity(Intent(requireContext(), com.dicoding.gunungkerinci.Ticket.Barcode.BarcodeTiketActivity::class.java).putExtra("booking_id", bookingId))
                     },
@@ -156,17 +157,15 @@ class JejakFragment : Fragment() {
                     onScanQrClick = { launchQrScanner() },
                     onGpsCheckInClick = { launchGpsCheckIn() },
                     onManualCheckInConfirm = { postId ->
-                        val loc = LokasiProvider.lastKnown(requireContext())
-                        if (loc == null) {
-                            viewModel.onLocationUnavailable()
-                        } else {
+                        cariLokasiJejak { loc ->
                             viewModel.checkInManual(
                                 postId = postId,
                                 latitude = loc.latitude,
                                 longitude = loc.longitude,
                                 altitude = if (loc.hasAltitude()) loc.altitude else null,
                                 accuracy = if (loc.hasAccuracy()) loc.accuracy.toDouble() else null,
-                                batteryLevel = bateraiPersen()
+                                batteryLevel = bateraiPersen(),
+                                locationRecordedAt = loc.time
                             )
                         }
                     },
@@ -187,6 +186,14 @@ class JejakFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         loadActiveHike()
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (isActive) {
+                    viewModel.refreshCalendar()
+                    delay(JejakTimelineMapper.millisUntilNextDay())
+                }
+            }
+        }
     }
 
     /**
@@ -217,6 +224,19 @@ class JejakFragment : Fragment() {
      *   tetap diperbarui, tapi alasan gagal tidak muncul sebagai toast berulang.
      */
     private fun launchGpsCheckIn(silent: Boolean = false) {
+        cariLokasiJejak(silent) { loc ->
+            viewModel.checkNearbyPostGps(
+                latitude = loc.latitude,
+                longitude = loc.longitude,
+                accuracy = if (loc.hasAccuracy()) loc.accuracy.toDouble() else null,
+                silent = silent
+            )
+        }
+    }
+
+    private fun cariLokasiJejak(silent: Boolean = false, selesai: (Location) -> Unit) {
+        if (locating) return
+        val ctx = context ?: return
         val hasFine = ContextCompat.checkSelfPermission(
             requireContext(), Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
@@ -224,18 +244,27 @@ class JejakFragment : Fragment() {
             requireContext(), Manifest.permission.ACCESS_COARSE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
 
-        val action = {
-            val loc = LokasiProvider.lastKnown(requireContext())
-            if (loc == null) {
+        val action: () -> Unit = {
+            if (!LokasiProvider.gpsAktif(ctx)) {
                 viewModel.onLocationUnavailable(silent = silent)
             } else {
-                viewModel.checkNearbyPostGps(
-                    latitude = loc.latitude,
-                    longitude = loc.longitude,
-                    // Sebagian HP tidak melaporkan akurasi; jangan kirim 0.0 seolah sempurna.
-                    accuracy = if (loc.hasAccuracy()) loc.accuracy.toDouble() else null,
-                    silent = silent
-                )
+                locating = true
+                val requestId = ++locationRequestId
+                val visitKey = viewModel.uiState.value.expectedVisitKey
+                val bookingId = viewModel.uiState.value.activeTicket?.rawBookingId
+                if (!silent) Toast.makeText(ctx, "Mencari lokasi terbaru…", Toast.LENGTH_SHORT).show()
+                LokasiProvider.cariSekarang(ctx, umurMaksMs = 60_000L) { loc ->
+                    if (requestId == locationRequestId) {
+                        locating = false
+                        if (view != null && viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+                            visitKey == viewModel.uiState.value.expectedVisitKey &&
+                            bookingId == viewModel.uiState.value.activeTicket?.rawBookingId) {
+                            if (loc == null) viewModel.onLocationUnavailable(
+                                "Lokasi terbaru belum tersedia. Tunggu sinyal GPS lalu coba lagi.", silent
+                            ) else selesai(loc)
+                        }
+                    }
+                }
             }
         }
 
@@ -253,6 +282,13 @@ class JejakFragment : Fragment() {
                 )
             )
         }
+    }
+
+    override fun onDestroyView() {
+        locationRequestId++
+        locating = false
+        pendingGpsAction = null
+        super.onDestroyView()
     }
 
     /**

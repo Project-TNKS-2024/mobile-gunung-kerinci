@@ -37,5 +37,4 @@ data class TrackingProgressCheckpoint(
     @SerializedName("method") val method: String?,
     @SerializedName("estimated_arrival_at") val estimatedArrivalAt: String? = null,
     @SerializedName("travel_minutes_from_previous") val travelMinutesFromPrevious: Int? = null,
-    @SerializedName("estimate_is_dummy") val estimateIsDummy: Boolean = false
 )

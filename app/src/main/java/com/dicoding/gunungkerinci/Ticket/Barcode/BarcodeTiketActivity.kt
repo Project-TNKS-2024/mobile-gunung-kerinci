@@ -155,12 +155,15 @@ class BarcodeTiketActivity : AppCompatActivity() {
                 tanggalMasuk = formatTanggal(data.tanggalMasuk),
                 tanggalKeluar = formatTanggal(data.tanggalKeluar),
                 kodePemesanan = code,
-                qrBitmap = qr
+                qrBitmap = qr,
+                pendakiId = p.id
             )
         } ?: emptyList()
 
         binding.rvIndividu.layoutManager = LinearLayoutManager(this)
-        binding.rvIndividu.adapter = TiketIndividuAdapter(listIndividu)
+        binding.rvIndividu.adapter = TiketIndividuAdapter(listIndividu) { pendakiId ->
+            if (pendakiId.isNotBlank()) openBiayaSheet(pendakiId)
+        }
 
         binding.scrollContent.visibility = View.VISIBLE
         binding.btnUnduhTiket.visibility = View.VISIBLE
@@ -171,6 +174,10 @@ class BarcodeTiketActivity : AppCompatActivity() {
     }
 
     private fun renderOverstayBanner(os: OverstaySummary?) {
+        if (binding.rvIndividu.visibility == View.VISIBLE) {
+            binding.layoutOverstayBanner.visibility = View.GONE
+            return
+        }
         val team = os?.team
         val overdue = team?.overdueActiveCount ?: 0
         val unpaid = team?.unpaidFinalCount ?: 0
@@ -204,14 +211,14 @@ class BarcodeTiketActivity : AppCompatActivity() {
         val extra = when {
             p.chargeStatus == "final" && p.paymentState == "paid" -> " · Lunas"
             p.chargeStatus == "final" && p.paymentState == "unpaid" -> " · Biaya tambahan belum dibayar"
-            p.chargeStatus == "estimate" && (p.overdueDays ?: 0) > 0 -> " · Lewat jadwal turun"
+            p.chargeStatus == "estimate" && (p.overdueDays ?: 0) > 0 -> " · Durasi tiket telah berakhir"
             else -> ""
         }
         return base + extra
     }
 
     private fun renderBiayaRow(os: OverstaySummary?) {
-        if (!BiayaTambahan.hasInfo(os)) {
+        if (binding.rvIndividu.visibility == View.VISIBLE || !BiayaTambahan.hasInfo(os)) {
             binding.layoutBiayaRow.visibility = View.GONE
             return
         }
@@ -230,8 +237,9 @@ class BarcodeTiketActivity : AppCompatActivity() {
         }
     }
 
-    private fun openBiayaSheet() {
-        BiayaTambahanSheet.newInstance().show(supportFragmentManager, "biaya_tambahan")
+    private fun openBiayaSheet(pendakiId: String? = null) {
+        if (currentData == null || supportFragmentManager.findFragmentByTag("biaya_tambahan") != null) return
+        BiayaTambahanSheet.newInstance(pendakiId).show(supportFragmentManager, "biaya_tambahan")
     }
 
     private fun generateQr(code: String, size: Int = 512): Bitmap? {
@@ -329,6 +337,8 @@ class BarcodeTiketActivity : AppCompatActivity() {
             moveIndicator(startPositionTim)
             binding.layoutTim.visibility = View.VISIBLE
             binding.rvIndividu.visibility = View.GONE
+            renderBiayaRow(currentData?.overstay)
+            renderOverstayBanner(currentData?.overstay)
         }
 
         binding.tvMenuIndividu.setOnClickListener {
@@ -337,6 +347,8 @@ class BarcodeTiketActivity : AppCompatActivity() {
             moveIndicator(startPositionIndividu)
             binding.layoutTim.visibility = View.GONE
             binding.rvIndividu.visibility = View.VISIBLE
+            renderBiayaRow(currentData?.overstay)
+            renderOverstayBanner(currentData?.overstay)
         }
     }
 

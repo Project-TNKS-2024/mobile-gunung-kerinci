@@ -28,4 +28,19 @@ internal object CheckpointQrCheckInValidator {
 
         return null
     }
+
+    /**
+     * QR hanya boleh untuk pos yang sedang dipilih, bukan pos lain yang
+     * kebetulan terbaca. Dipisah dari [errorMessage] agar mudah diuji.
+     */
+    fun selectionError(selectedPostId: Int?, scannedPostId: Int?): String? =
+        if (selectedPostId != null && scannedPostId != null && selectedPostId != scannedPostId) {
+            "QR tidak sesuai dengan pos yang dipilih."
+        } else null
+
+    /** Check-in hanya untuk fase yang sedang aktif (naik/turun). */
+    fun phaseError(selectedPhase: String?, activePhase: String): String? =
+        if (selectedPhase != null && selectedPhase != activePhase) {
+            "Fase check-in tidak sesuai perjalanan saat ini."
+        } else null
 }

@@ -39,21 +39,22 @@ class BiayaTambahanSheet : BottomSheetDialogFragment() {
     }
 
     private fun render(os: OverstaySummary?) {
-        val pendakis = os?.pendakis.orEmpty()
+        val pendakiId = arguments?.getString(ARG_PENDAKI_ID)
+        binding.tvBiayaTitle.text = if (pendakiId == null) "Rincian biaya tim" else "Rincian biaya individu"
+        val pendakis = os?.pendakis.orEmpty().filter { pendakiId == null || it.id == pendakiId }
         val container = binding.layoutContent
         container.removeAllViews()
 
-        val withInfo = pendakis.filter { it.chargeStatus in setOf("estimate", "final", "needs_review") }
-        if (withInfo.isEmpty()) {
-            container.addView(text("Tidak ada biaya tambahan.", size = 14f))
+        if (pendakis.isEmpty()) {
+            container.addView(text("Rincian biaya belum tersedia. Muat ulang tiket dan coba lagi.", size = 14f))
             return
         }
 
-        withInfo.forEach { p -> renderPendaki(container, p) }
+        pendakis.forEach { p -> renderPendaki(container, p) }
 
         container.addView(divider())
 
-        renderFooter(container, os)
+        renderFooter(container, pendakis)
     }
 
     private fun renderPendaki(container: LinearLayout, p: OverstayPendaki) {
@@ -67,6 +68,12 @@ class BiayaTambahanSheet : BottomSheetDialogFragment() {
             else -> ""
         }
         container.addView(text("$name · $state$suffix", size = 15f, bold = true))
+
+        if (p.chargeStatus !in setOf("estimate", "final", "needs_review")) {
+            container.addView(text(if (p.chargeStatus == "none") "Tidak ada biaya tambahan." else "Rincian biaya belum tersedia.", size = 13f))
+            container.addView(divider())
+            return
+        }
 
         if ((p.overdueDays ?: 0) > 0) {
             container.addView(text("Hari tambahan: ${p.overdueDays}", size = 12f, color = R.color.softgrey))
@@ -97,24 +104,24 @@ class BiayaTambahanSheet : BottomSheetDialogFragment() {
         container.addView(divider())
     }
 
-    private fun renderFooter(container: LinearLayout, os: OverstaySummary?) {
-        val team = os?.team
-        val pendakis = os?.pendakis.orEmpty()
+    private fun renderFooter(container: LinearLayout, pendakis: List<OverstayPendaki>) {
 
-        if (BiayaTambahan.hasEstimate(os)) {
-            container.addView(text("Total estimasi", value = TicketUiMapper.formatRupiah(team?.estimateTotal)))
+        if (pendakis.any { it.chargeStatus == "estimate" }) {
+            val total = pendakis.filter { it.chargeStatus == "estimate" }.sumOf { it.amount ?: 0 }
+            container.addView(text("Total estimasi", value = TicketUiMapper.formatRupiah(total)))
             container.addView(text("Nominal final ditentukan setelah petugas mengonfirmasi waktu turun.", size = 12f, color = R.color.softgrey))
         }
 
-        if (BiayaTambahan.hasFinal(os)) {
-            container.addView(text("Total final", value = TicketUiMapper.formatRupiah(team?.finalTotal), bold = true))
+        if (pendakis.any { it.chargeStatus == "final" }) {
+            val total = pendakis.filter { it.chargeStatus == "final" }.sumOf { it.amount ?: 0 }
+            container.addView(text("Total final", value = TicketUiMapper.formatRupiah(total), bold = true))
         }
 
         val unpaid = BiayaTambahan.unpaidFinalTotal(pendakis)
         if (unpaid != null && unpaid > 0) {
             container.addView(text("Belum dibayar", value = TicketUiMapper.formatRupiah(unpaid), bold = true))
             container.addView(text("Pembayaran dilakukan di pos kepada petugas.", size = 12f, color = R.color.softgrey))
-        } else if (BiayaTambahan.hasNeedsReview(os)) {
+        } else if (pendakis.any { it.chargeStatus == "needs_review" }) {
             container.addView(text("Total belum lengkap karena sebagian biaya menunggu pemeriksaan petugas.", size = 12f, color = R.color.softgrey))
         }
     }
@@ -157,6 +164,10 @@ class BiayaTambahanSheet : BottomSheetDialogFragment() {
     }
 
     companion object {
-        fun newInstance(): BiayaTambahanSheet = BiayaTambahanSheet()
+        private const val ARG_PENDAKI_ID = "pendaki_id"
+
+        fun newInstance(pendakiId: String? = null): BiayaTambahanSheet = BiayaTambahanSheet().apply {
+            arguments = Bundle().apply { if (pendakiId != null) putString(ARG_PENDAKI_ID, pendakiId) }
+        }
     }
 }

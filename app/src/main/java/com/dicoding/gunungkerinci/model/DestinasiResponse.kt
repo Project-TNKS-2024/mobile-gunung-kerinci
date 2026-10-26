@@ -1,5 +1,7 @@
 package com.dicoding.gunungkerinci.model
 
+import com.google.gson.annotations.SerializedName
+
 data class DestinasiResponse(
     val success: Boolean,
     val message: String,
@@ -11,14 +13,14 @@ data class Destinasi(
     val id: Int,
     val nama: String,
     val status: Int,
-    val statusGunung: Int,
+    @SerializedName("status_gunung") val statusGunung: Int,
     val kategori: String,
     val lokasi: String,
     val detail: String,
     val sop: String,
-    val status_label: String,
-    val status_gunung_label: String,
-    val gambar_destinasi: List<GambarDestinasi>,
+    @SerializedName("status_label") val statusLabel: String,
+    @SerializedName("status_gunung_label") val statusGunungLabel: String,
+    @SerializedName("gambar_destinasi") val gambarDestinasi: List<GambarDestinasi>,
     val gates: List<Gate>
 )
 
@@ -27,18 +29,18 @@ data class GambarDestinasi(
     val src: String,
     val nama: String,
     val detail: String,
-    val id_destinasi: Int
+    @SerializedName("id_destinasi") val destinasiId: Int
 )
 
 data class Gate(
     val id: Int,
     val nama: String,
     val status: Int,
-    val id_destinasi: Int,
-    val max_pendaki_hari: Int,
-    val min_pendaki_booking: Int,
+    @SerializedName("id_destinasi") val destinasiId: Int,
+    @SerializedName("max_pendaki_hari") val maxPendakiHari: Int,
+    @SerializedName("min_pendaki_booking") val minPendakiBooking: Int,
     val lokasi: String,
-    val lokasi_maps: String?,
+    @SerializedName("lokasi_maps") val lokasiMaps: String?,
     val detail: String?,
     val qris: String
 )

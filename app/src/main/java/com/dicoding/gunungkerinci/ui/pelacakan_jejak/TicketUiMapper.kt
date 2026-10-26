@@ -18,7 +18,7 @@ internal object TicketUiMapper {
     private val STATUS_SELESAI = listOf(7, 8)
 
     /** Urutan prioritas booking yang dianggap "Tiket Aktif" (belum selesai). */
-    private val STATUS_AKTIF_PRIORITAS = listOf(6, 5, 4, 3, 2, 1, 0)
+    private val STATUS_AKTIF_PRIORITAS = listOf(6, 5, 4)
 
     /**
      * Label status booking — mengikuti `gk_booking::getStatusBooking()` di backend.
@@ -30,7 +30,7 @@ internal object TicketUiMapper {
         2 -> "Mengisi Formulir"
         3 -> "Menunggu Pembayaran"
         4 -> "Sudah Bayar"
-        5 -> "Konfirmasi Pendakian"
+        5 -> "Siap Berangkat"
         6 -> "Sedang Mendaki"
         7 -> "Check Out"
         8 -> "Selesai"
@@ -47,8 +47,8 @@ internal object TicketUiMapper {
     )
 
     /**
-     * Booking "Tiket Aktif" = booking belum selesai (status 0–6), dipilih berprioritas
-     * (6 mendaki lebih dulu, lalu 5, 4, 3, 2, 1, 0). Badge memakai label status asli.
+     * Hanya tiket yang sudah dibayar (4–6); draft dan pesanan belum dibayar
+     * tetap berada di menu Tiket. Dahulukan perjalanan yang sedang berjalan.
      */
     fun toActiveTicket(bookings: List<MyTiketItem>): JejakTicketUi? {
         val booking = STATUS_AKTIF_PRIORITAS.firstNotNullOfOrNull { kode ->
@@ -69,7 +69,7 @@ internal object TicketUiMapper {
             bookingId = "ID Pemesanan: ${shortId(booking.id)}",
             rawBookingId = booking.id,
             statusBooking = booking.statusBooking,
-            primaryAction = "Check Point"
+            primaryAction = if (booking.statusBooking == STATUS_MENDAKI) "Check Point" else "Menunggu check-in petugas"
         )
     }
 
@@ -102,12 +102,21 @@ internal object TicketUiMapper {
 
     /**
      * Daftar hari pendakian dari tanggal masuk s.d. keluar → chip "Hari 1 / Hari 2 / …".
-     * Hari pertama ditandai terpilih. Memakai [java.util.Calendar] agar tetap jalan di minSdk 24
+     * Tambahkan Semua, pilih hari ini, dan perpanjang untuk pendakian yang belum selesai.
+     * Memakai [java.util.Calendar] agar tetap jalan di minSdk 24
      * (java.time baru tersedia API 26 tanpa desugaring).
      */
-    fun toDays(tanggalMasuk: String?, tanggalKeluar: String?): List<JejakDayUi> {
+    fun toDays(
+        tanggalMasuk: String?, tanggalKeluar: String?,
+        today: String = JejakTimelineMapper.today(),
+        selectedDate: String? = null,
+        selectAll: Boolean = false
+    ): List<JejakDayUi> {
         val mulai = toCalendar(tanggalMasuk) ?: return emptyList()
-        val selesai = toCalendar(tanggalKeluar) ?: mulai
+        val akhirTiket = toCalendar(tanggalKeluar) ?: mulai
+        val hariIni = toCalendar(today)
+        val selesai = if (hariIni != null && hariIni.after(akhirTiket)) hariIni else akhirTiket
+        if (selesai.before(mulai)) return emptyList()
         val hari = mutableListOf<JejakDayUi>()
         var kursor = mulai
         var nomor = 1
@@ -121,7 +130,11 @@ internal object TicketUiMapper {
             kursor = (kursor.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }
             nomor++
         }
-        return hari
+        val target = selectedDate?.takeIf { date -> hari.any { it.isoDate == date } }
+            ?: today.takeIf { date -> hari.any { it.isoDate == date } }
+            ?: hari.first().isoDate
+        return listOf(JejakDayUi("Semua", "Seluruh rute", selectAll, isAll = true)) +
+            hari.map { it.copy(selected = !selectAll && it.isoDate == target) }
     }
 
     /** "2026-09-13" → "September 2026" (label periode di atas timeline). */

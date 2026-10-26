@@ -56,7 +56,7 @@ class LoginActivity : AppCompatActivity() {
                 if (response.isSuccessful && response.body()?.success == true) {
 
                     val redirectUrl =
-                        response.body()?.data?.redirect_url
+                        response.body()?.data?.redirectUrl
 
                     if (!redirectUrl.isNullOrEmpty()) {
                         openGoogleOAuth(redirectUrl)

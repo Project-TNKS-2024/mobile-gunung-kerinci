@@ -48,6 +48,9 @@
             android:name=".Ticket.Barcode.BarcodeTiketActivity"
             android:exported="false" />
         <activity
+            android:name=".ui.pelacakan_jejak.JejakHistoryActivity"
+            android:exported="false" />
+        <activity
             android:name=".Ticket.Pembayaran.BuktiPembayaranActivity"
             android:exported="false" />
         <activity

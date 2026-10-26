@@ -20,6 +20,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:id="@+id/tvBiayaTitle"
         android:text="Rincian biaya tambahan"
         android:textColor="@color/black2"
         android:textSize="18sp"

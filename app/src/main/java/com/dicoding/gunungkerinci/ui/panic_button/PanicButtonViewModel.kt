@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 
 /** Kirim SOS dan pantau status SOS yang aktif. */
 internal class PanicButtonViewModel(
@@ -26,15 +27,24 @@ internal class PanicButtonViewModel(
 
     private var currentToken: String = ""
 
-    init {
-        viewModelScope.launch {
-            sosRepository.observeLatestPending().collect { pending ->
+    private var pendingJob: Job? = null
+    private var pendingToken: String? = null
+
+    private fun observePending(token: String) {
+        if (pendingToken == token && pendingJob?.isActive == true) return
+        pendingJob?.cancel()
+        pendingToken = token
+        pendingJob = viewModelScope.launch {
+            val owner = sosRepository.resolveOwner(token) ?: return@launch
+            syncScheduler?.scheduleSosSync()
+            sosRepository.observeLatestPending(owner).collect { pending ->
+                if (currentToken != token || !sosRepository.isCurrentSession(token)) return@collect
                 val queued = pending?.syncStatus in setOf("PENDING", "FAILED", "SYNCING")
                 val wasQueued = _uiState.value.queuedOffline
                 _uiState.update {
                     it.copy(queuedOffline = queued,
                         errorMessage = if (wasQueued && pending?.syncStatus == "REJECTED")
-                            "SOS dalam antrean ditolak server. Periksa status dan coba lagi." else it.errorMessage)
+                            pending?.rejectionReason ?: "SOS dalam antrean ditolak server. Periksa status dan coba lagi." else it.errorMessage)
                 }
                 if (wasQueued && !queued && currentToken.isNotBlank()) loadActive(currentToken)
             }
@@ -50,6 +60,7 @@ internal class PanicButtonViewModel(
     ) {
         if (_uiState.value.isSending || _uiState.value.isPreparingLocation) return
         currentToken = token
+        observePending(token)
         // Tolak input tidak valid sebelum memanggil jaringan.
         val validasiError = SosTriggerValidator.error(latitude, longitude, severity, message)
         if (validasiError != null) {
@@ -91,6 +102,7 @@ internal class PanicButtonViewModel(
                             // Tidak ada sinyal, simpan ke antrean lokal lalu jadwalkan sync.
                             SosQueueRule.simpanOffline(error) -> {
                                 val tersimpan = sosRepository.savePendingSos(
+                                    token = token,
                                     latitude = latitude,
                                     longitude = longitude,
                                     severity = severity,
@@ -105,7 +117,7 @@ internal class PanicButtonViewModel(
                                             "SOS tersimpan di perangkat, menunggu koneksi."
                                         } else null,
                                         errorMessage = if (tersimpan) null
-                                        else (error.message ?: "Gagal menyimpan SOS")
+                                        else "SOS belum tersimpan. Identitas akun atau penyimpanan lokal belum tersedia."
                                     )
                                 }
                             }
@@ -150,6 +162,7 @@ internal class PanicButtonViewModel(
     /** Muat status SOS aktif untuk banner. */
     fun loadActive(token: String) {
         currentToken = token
+        observePending(token)
         if (_uiState.value.isLoadingActive) return
         _uiState.update { it.copy(isLoadingActive = true, activeError = null) }
         viewModelScope.launch {

@@ -109,7 +109,7 @@ class RegistrationActivity : AppCompatActivity() {
         val request = RegisterRequest(
             email = email,
             password = password,
-            password_confirmation = password
+            passwordConfirmation = password
         )
 
         lifecycleScope.launch {
@@ -182,7 +182,7 @@ class RegistrationActivity : AppCompatActivity() {
                 Log.d("GOOGLE_OAUTH", "body=${response.body()}")
 
                 if (response.isSuccessful && response.body()?.success == true) {
-                    val redirectUrl = response.body()?.data?.redirect_url
+                    val redirectUrl = response.body()?.data?.redirectUrl
                     //openCustomTab(redirectUrl!!)
 
                     Log.d("OAUTH_DEBUG", "Redirect URL: $redirectUrl")

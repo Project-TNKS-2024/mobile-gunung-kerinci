@@ -11,8 +11,8 @@ import kotlin.math.roundToInt
 
 /**
  * Memetakan itinerary v2 (naik + turun) menjadi daftar kartu timeline.
- * Fase aktif menentukan kartu "selanjutnya" (Current); kunjungan turun sebelum
- * puncak tetap terlihat sebagai belum aktif (Upcoming).
+ * Warna mengikuti status kunjungan (hijau/merah/abu-abu); label "Berikutnya"
+ * ditandai terpisah lewat `isNext`.
  */
 internal object TrackingVisitUiMapper {
 
@@ -27,12 +27,21 @@ internal object TrackingVisitUiMapper {
                 hiker.visits.any { it.visitKey == visit.visitKey && it.completed }
             }.map { it.nama }
             val checkedTime = JejakTimelineMapper.time(visit.checkedAt)
+            val estimatedTime = JejakTimelineMapper.time(visit.estimatedArrivalAt)
+            val isKersikTuo = visit.nama.equals("Kersik Tuo", ignoreCase = true)
+            val clockLabel = when {
+                visit.completed -> checkedTime ?: "—"
+                estimatedTime != null -> estimatedTime
+                isKersikTuo -> "Belum check-in"
+                else -> "—"
+            }
 
             JejakCheckpointUi(
-                times = listOf(JejakTimelineMapper.time(visit.estimatedArrivalAt) ?: "—"),
+                times = listOf(clockLabel),
                 name = visit.nama,
                 description = JejakTimelineMapper.travelDescription(visit.travelMinutesFromPrevious),
-                state = if (visit.completed) CheckpointState.Completed else CheckpointState.Upcoming,
+                state = CheckpointVisitRules.stateOf(visit),
+                isNext = visit.visitKey == (nextVisitKey ?: visits.firstOrNull { it.isNext }?.visitKey),
                 postId = visit.postId,
                 order = visit.urutan,
                 memberNames = members,
@@ -41,10 +50,10 @@ internal object TrackingVisitUiMapper {
                 } else if (visit.completed) {
                     checkedTime?.let { "Checkpoint pada $it WIB" } ?: "Sudah check-in"
                 } else null,
+                checkedDateLabel = if (visit.completed) JejakTimelineMapper.shortDate(visit.checkedAt) else null,
                 timelineDate = JejakTimelineMapper.date(
                     if (visit.completed) visit.checkedAt else visit.estimatedArrivalAt
                 ),
-                estimateIsDummy = visit.estimateIsDummy,
                 visitKey = visit.visitKey,
                 phase = visit.phase,
                 isSummit = visit.isSummit,
@@ -54,7 +63,7 @@ internal object TrackingVisitUiMapper {
             )
         }
 
-        return markNext(items, nextVisitKey)
+        return items
     }
 
     /** Bentuk yang sama dengan itinerary server, hanya dari konfigurasi backend yang dicache. */
@@ -79,7 +88,6 @@ internal object TrackingVisitUiMapper {
                 isSummit = post.isSummit, completed = false,
                 nextVisitKey = next?.let { "${it.first}:${it.second.id}" },
                 distanceToNextM = distance, estimatedTimeToNextMinutes = minutes,
-                estimateIsDummy = post.infoIsDummy
             )
         }
     }
@@ -106,34 +114,22 @@ internal object TrackingVisitUiMapper {
             previous = current
             result
         }
-        val phase = if (visits.any { it.isSummit && it.completed }) "turun" else "naik"
+        // Aturan yang sama dengan backend: status dan tujuan dihitung ulang dari
+        // catatan yang sudah ada, sehingga urutan kedatangan sinkronisasi tidak
+        // mengubah hasil akhir.
+        val projected = CheckpointVisitRules.apply(visits)
+        val phase = if (projected.any { it.isSummit && it.completed }) "turun" else "naik"
         fun progress(items: List<TrackingVisitV2>): PhaseProgress {
             val done = items.count { it.completed }
             return PhaseProgress(done, items.size, if (items.isEmpty()) 0 else (done * 100.0 / items.size).roundToInt())
         }
         return hiker.copy(
-            visits = visits, trackingPhase = phase,
-            nextVisitKey = visits.firstOrNull { it.phase == phase && !it.completed }?.visitKey,
-            ascentProgress = progress(visits.filter { it.phase == "naik" }),
-            descentProgress = progress(visits.filter { it.phase == "turun" }),
-            overallProgress = progress(visits),
-            routeReturnCompleted = visits.lastOrNull()?.let { it.phase == "turun" && it.completed } == true
+            visits = projected, trackingPhase = phase,
+            nextVisitKey = projected.firstOrNull { it.isNext }?.visitKey,
+            ascentProgress = progress(projected.filter { it.phase == "naik" }),
+            descentProgress = progress(projected.filter { it.phase == "turun" }),
+            overallProgress = progress(projected),
+            routeReturnCompleted = projected.lastOrNull()?.let { it.phase == "turun" && it.completed } == true
         )
     }
-
-    /**
-     * Tandai tepat satu kunjungan "selanjutnya" pada fase aktif.
-     * Null [nextVisitKey] = tidak ada kunjungan berikutnya (fase aktif selesai).
-     */
-    private fun markNext(items: List<JejakCheckpointUi>, nextVisitKey: String?): List<JejakCheckpointUi> =
-        items.map {
-            when {
-                it.state == CheckpointState.Completed -> it
-                nextVisitKey != null && it.visitKey == nextVisitKey -> it.copy(
-                    state = CheckpointState.Current,
-                    description = "Checkpoint selanjutnya"
-                )
-                else -> it.copy(state = CheckpointState.Upcoming)
-            }
-        }
 }

@@ -68,7 +68,7 @@ class TiketDataPendakiActivity : AppCompatActivity() {
                     Log.d(
                         "STATUS_DARURAT_BOOKING",
                         "Pendaki $nomorPendakiSelesai |" +
-                        "id_bio=${pendaki.id_bio} |" +
+                        "id_bio=${pendaki.bioId} |" +
                         "sudah isi nomor darurat"
                     )
                 }
@@ -172,11 +172,11 @@ class TiketDataPendakiActivity : AppCompatActivity() {
                 if (body?.success == true) {
                     bookingDetail = body.data
                     formulirSudahFinalisasi =
-                        body.data.status_booking == 3
+                        body.data.statusBooking == 3
 
                     Log.d(
                         "STATUS_BOOKING",
-                        "Booking ${body.data.id} | status=${body.data.status_booking} | sudahFinalisasi=$formulirSudahFinalisasi"
+                        "Booking ${body.data.id} | status=${body.data.statusBooking} | sudahFinalisasi=$formulirSudahFinalisasi"
                     )
                     loadDataFormulir()
                     Log.d(
@@ -286,9 +286,9 @@ class TiketDataPendakiActivity : AppCompatActivity() {
                 val biodata = pendaki.biodata
 
                 tvNamaPendaki.text =
-                    "${biodata.first_name.orEmpty()} ${biodata.last_name.orEmpty()}".trim()
+                    "${biodata.firstName.orEmpty()} ${biodata.lastName.orEmpty()}".trim()
 
-                tvIdPendaki.text = pendaki.id_bio
+                tvIdPendaki.text = pendaki.bioId
                 btnIsiData.visibility = View.GONE
                 btnUbahData.visibility = View.VISIBLE
 
@@ -387,10 +387,10 @@ class TiketDataPendakiActivity : AppCompatActivity() {
                     ?: return false
 
             val idPendaki =
-                pendakiSebelumnya.id_bio.orEmpty()
+                pendakiSebelumnya.bioId.orEmpty()
 
             val noHpDarurat =
-                pendakiSebelumnya.biodata.no_hp_darurat.orEmpty()
+                pendakiSebelumnya.biodata.noHpDarurat.orEmpty()
 
             if (idPendaki.isBlank()) {
                 return false
@@ -416,37 +416,37 @@ class TiketDataPendakiActivity : AppCompatActivity() {
     private fun finalisasiFormulir() {
         val formulir = dataPendakiFormulir.map { pendaki ->
             FormulirItem(
-                id_pendaki = pendaki.id,
-                kode_bio = pendaki.id_bio,
-                no_hp_darurat = pendaki.biodata.no_hp_darurat.orEmpty()
+                pendakiId = pendaki.id,
+                kodeBio = pendaki.bioId,
+                noHpDarurat = pendaki.biodata.noHpDarurat.orEmpty()
             )
         }
 
         val barangBawaan = listOf(
             BarangBawaan(
-                nama_barang = "Perlengkapan standar pendakian gunung",
+                namaBarang = "Perlengkapan standar pendakian gunung",
                 jumlah = 1
             ),
             BarangBawaan(
-                nama_barang = "Trash Bag",
+                namaBarang = "Trash Bag",
                 jumlah = 1
             ),
             BarangBawaan(
-                nama_barang = "Survival kit standar",
+                namaBarang = "Survival kit standar",
                 jumlah = 1
             ),
             BarangBawaan(
-                nama_barang = "P3K Standar",
+                namaBarang = "P3K Standar",
                 jumlah = 1
             )
         )
 
         val request = FinalisasiFormulirRequest(
-            id_booking = bookingId,
+            bookingId = bookingId,
             action = "next",
             barangWajib = true,
             formulir = formulir,
-            barang_bawaan = barangBawaan
+            barangBawaan = barangBawaan
         )
 
         lifecycleScope.launch {

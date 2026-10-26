@@ -1,5 +1,7 @@
 package com.dicoding.gunungkerinci.ui.pelacakan_jejak
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
@@ -17,11 +19,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
@@ -29,6 +33,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -39,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import com.dicoding.gunungkerinci.ui.components.ProcessIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +60,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
@@ -65,13 +72,82 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dicoding.gunungkerinci.R
+import com.dicoding.gunungkerinci.model.TrackingPost
+import kotlinx.coroutines.delay
 
 private enum class JejakScreenState { Ticket, Timeline, LocationDetail }
+
+@Composable
+private fun PostCoordinates(posts: List<TrackingPost>, postId: Int?) {
+    val context = LocalContext.current
+    val post = posts.firstOrNull { it.id == postId }
+    val latitude = post?.latitude?.toDoubleOrNull()
+    val longitude = post?.longitude?.toDoubleOrNull()
+    if (latitude == null || longitude == null ||
+        !latitude.isFinite() || !longitude.isFinite() ||
+        latitude !in -90.0..90.0 || longitude !in -180.0..180.0
+    ) {
+        Text("Koordinat pos belum tersedia", color = JejakTextPrimary)
+        return
+    }
+    val lat = String.format(java.util.Locale.US, "%.6f", latitude)
+    val lon = String.format(java.util.Locale.US, "%.6f", longitude)
+    var copiedLabel by remember(postId, latitude, longitude) { mutableStateOf<String?>(null) }
+    var copySequence by remember(postId, latitude, longitude) { mutableStateOf(0) }
+    LaunchedEffect(copySequence) {
+        if (copySequence > 0) {
+            delay(2_000)
+            copiedLabel = null
+        }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Text("Koordinat pos", color = JejakTextPrimary, fontWeight = FontWeight.Medium)
+        listOf(
+            Triple("Lat", lat, latitude.toString()),
+            Triple("Lon", lon, longitude.toString())
+        ).forEach { (label, displayedValue, copyValue) ->
+            val copied = copiedLabel == label
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("$label  $displayedValue", modifier = Modifier.weight(1f), color = JejakTextPrimary)
+                TextButton(modifier = Modifier.widthIn(min = 112.dp), onClick = {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard.setPrimaryClip(ClipData.newPlainText("$label pos", copyValue))
+                    copiedLabel = label
+                    copySequence++
+                }) {
+                    if (copied) {
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = "$label pos tersalin",
+                            modifier = Modifier.size(18.dp),
+                            tint = JejakBlue
+                        )
+                    } else {
+                        Icon(
+                            painterResource(R.drawable.ic_copy),
+                            contentDescription = "Salin $label pos",
+                            modifier = Modifier.size(18.dp),
+                            tint = JejakBlue
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (copied) "Tersalin" else "Salin", color = JejakBlue)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun PelacakanJejakScreen(
     uiState: PelacakanJejakUiState = PelacakanJejakUiState(),
     onOpenTicket: (String) -> Unit = {},
+    onOpenHistory: (String) -> Unit = {},
+    onLeaveHistory: () -> Unit = {},
     onRetryLoadPosts: () -> Unit = {},
     onDaySelected: (Int) -> Unit = {},
     onScanQrClick: () -> Unit = {},
@@ -84,11 +160,19 @@ internal fun PelacakanJejakScreen(
     onMemberToggle: (pendakiId: String, checked: Boolean, postId: Int?, phase: String?) -> Unit = { _, _, _, _ -> },
     onMemberNoteSave: (String, String, Int?, String?) -> Unit = { _, _, _, _ -> }
 ) {
-    var screenState by rememberSaveable { mutableStateOf(JejakScreenState.Ticket) }
+    var screenState by rememberSaveable { mutableStateOf(if (uiState.isHistory) JejakScreenState.Timeline else JejakScreenState.Ticket) }
     var selectedVisitKey by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedCheckpoint = uiState.postCheckpoints.firstOrNull { it.visitKey == selectedVisitKey }
     var showCheckInMethods by rememberSaveable { mutableStateOf(false) }
     var checkingWithRadius by rememberSaveable { mutableStateOf(false) }
+    val canCheckIn = !uiState.isHistory && JejakTimelineMapper.canCheckIn(uiState.days, uiState.today)
+
+    LaunchedEffect(uiState.today, uiState.days.firstOrNull { it.selected }) {
+        showCheckInMethods = false
+        checkingWithRadius = false
+        onDismissGpsDialog()
+        if (screenState == JejakScreenState.LocationDetail) screenState = JejakScreenState.Timeline
+    }
 
     // Tombol back HP mengikuti alur layar Jejak (detail pos â†’ timeline â†’ tiket), bukan
     // langsung melompat ke Beranda lewat navigasi tab bawah.
@@ -96,7 +180,8 @@ internal fun PelacakanJejakScreen(
         checkingWithRadius = false
         showCheckInMethods = false
         onDismissGpsDialog()
-        screenState = when (screenState) {
+        if (uiState.isHistory && screenState == JejakScreenState.Timeline) onLeaveHistory()
+        else screenState = when (screenState) {
             JejakScreenState.LocationDetail -> JejakScreenState.Timeline
             else -> JejakScreenState.Ticket
         }
@@ -112,32 +197,42 @@ internal fun PelacakanJejakScreen(
         onCheckInResultHandled()
     }
 
-    if (showCheckInMethods && selectedCheckpoint != null) {
+    if (showCheckInMethods && selectedCheckpoint != null && canCheckIn) {
         AlertDialog(
             onDismissRequest = { showCheckInMethods = false },
             containerColor = JejakWhite,
             titleContentColor = JejakTextPrimary,
             textContentColor = JejakTextBody,
             title = { Text(selectedCheckpoint.name) },
-            text = { Text("Pilih metode check-in untuk pos ini.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showCheckInMethods = false
-                        onScanQrClick()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = JejakBlue)
-                ) { Text("Scan QR", color = JejakWhite) }
+            text = {
+                Column {
+                    PostCoordinates(uiState.loadedPosts, selectedCheckpoint.postId)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Pilih metode check-in untuk pos ini.")
+                }
             },
-            dismissButton = {
-                Button(
-                    onClick = {
-                        showCheckInMethods = false
-                        checkingWithRadius = true
-                        onGpsCheckInClick()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = JejakBlue)
-                ) { Text("Radius", color = JejakWhite) }
+            confirmButton = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = {
+                            showCheckInMethods = false
+                            checkingWithRadius = true
+                            onGpsCheckInClick()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = JejakBlue)
+                    ) { Text("Radius", color = JejakWhite) }
+                    Button(
+                        onClick = {
+                            showCheckInMethods = false
+                            onScanQrClick()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = JejakBlue)
+                    ) { Text("Scan QR", color = JejakWhite) }
+                }
             }
         )
     }
@@ -166,7 +261,7 @@ internal fun PelacakanJejakScreen(
     // within_radius = true. Di luar radius, dialog ini tidak pernah tampil,
     // sehingga tidak ada jalan untuk check-in dari luar radius.
     val nearbyPost = uiState.nearbyPost
-    if (checkingWithRadius && nearbyPost != null) {
+    if (checkingWithRadius && nearbyPost != null && canCheckIn) {
         // GPS bisa mendeteksi pos lain daripada pos yang sedang dibuka (mis. pendaki masih
         // di Shelter 1 tetapi membuka layar Pos 2). Check-in ke pos lain itu tidak ditawarkan.
         val posDibuka = selectedCheckpoint
@@ -181,11 +276,15 @@ internal fun PelacakanJejakScreen(
                 textContentColor = JejakTextBody,
                 title = { Text("Check-in GPS") },
                 text = {
-                    Text(
-                        "Kamu berada dalam radius pos \"${nearbyPost.nama}\" " +
-                            "(${nearbyPost.distanceMeters.toInt()} m dari ${nearbyPost.radiusMeter} m radius).\n" +
-                            "Konfirmasi check-in sekarang?"
-                    )
+                    Column {
+                        PostCoordinates(uiState.loadedPosts, nearbyPost.id)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Kamu berada dalam radius pos \"${nearbyPost.nama}\" " +
+                                "(${nearbyPost.distanceMeters.toInt()} m dari ${nearbyPost.radiusMeter} m radius).\n" +
+                                "Konfirmasi check-in sekarang?"
+                        )
+                    }
                 },
                 confirmButton = {
                     Button(
@@ -242,24 +341,25 @@ internal fun PelacakanJejakScreen(
             JejakScreenState.Ticket -> PelacakanJejakTicketContent(
                 uiState = uiState,
                 onOpenTicket = onOpenTicket,
+                onOpenHistory = onOpenHistory,
                 onCheckPointClick = { screenState = JejakScreenState.Timeline }
             )
 
             JejakScreenState.Timeline -> PelacakanJejakTimelineContent(
                 uiState = uiState,
-                onBack = { screenState = JejakScreenState.Ticket },
+                onBack = { if (uiState.isHistory) onLeaveHistory() else screenState = JejakScreenState.Ticket },
                 onCheckpointClick = { checkpoint ->
                     checkpoint.visitKey?.takeIf {
-                        checkpoint.state != CheckpointState.Upcoming &&
-                            !uiState.isCheckingIn && !uiState.isManualCheckingIn && !uiState.isCheckingGps
+                        !uiState.isCheckingIn && !uiState.isManualCheckingIn && !uiState.isCheckingGps
                     }?.let { visitKey ->
                         val postId = checkpoint.postId
                         val phase = checkpoint.phase
                         if (postId != null && phase != null) {
                             selectedVisitKey = visitKey
                             checkingWithRadius = false
-                            onPrepareCheckIn(visitKey, phase, postId)
-                            if (checkpoint.state == CheckpointState.Completed || phase != uiState.trackingPhase) {
+                            if (!uiState.isHistory) onPrepareCheckIn(visitKey, phase, postId)
+                            if (!canCheckIn || checkpoint.state == CheckpointState.Completed ||
+                                phase != uiState.trackingPhase) {
                                 showCheckInMethods = false
                                 screenState = JejakScreenState.LocationDetail
                             } else {
@@ -276,7 +376,7 @@ internal fun PelacakanJejakScreen(
                 // Server only unlocks posts where the leader has checked in (fase yang sama).
                 val posDiBuka = selectedCheckpoint?.postId
                 val faseDiBuka = selectedCheckpoint?.phase
-                val bisaUbahKehadiran = uiState.isKetua == true && posDiBuka != null && faseDiBuka != null &&
+                val bisaUbahKehadiran = canCheckIn && uiState.isKetua == true && posDiBuka != null && faseDiBuka != null &&
                     TrackingProgressUiMapper.ketuaAdaDiPosIni(
                         posDiBuka, faseDiBuka, uiState.myPendakiId,
                         uiState.progressHikers, uiState.gpsGateState
@@ -289,7 +389,16 @@ internal fun PelacakanJejakScreen(
                     detail = LocationDetailUiMapper.fromCheckpoint(
                         selectedCheckpoint,
                         uiState.loadedPosts
-                    ),
+                    ).let { detail ->
+                        if (!uiState.isHistory) detail else detail.copy(
+                            statusText = (if (selectedCheckpoint?.phase == "turun") "Turun · " else "Naik · ") +
+                                when (selectedCheckpoint?.state) {
+                                    CheckpointState.Completed -> "Kehadiran tercatat"
+                                    CheckpointState.Skipped -> "Dilewati · Tidak tercatat"
+                                    else -> "Tidak tercatat"
+                                }
+                        )
+                    },
                     members = TrackingProgressUiMapper.toMembers(
                         uiState.progressHikers,
                         posDiBuka,
@@ -299,7 +408,12 @@ internal fun PelacakanJejakScreen(
                     ),
                     myPendakiId = uiState.myPendakiId,
                     bisaUbahKehadiran = bisaUbahKehadiran,
+                    readOnly = !canCheckIn,
+                    historyMode = uiState.isHistory,
                     catatanKehadiran = when {
+                        uiState.isHistory -> "Riwayat perjalanan hanya dapat dibaca. Informasi peta dan kondisi pos mengikuti data yang tersedia saat ini."
+                        !canCheckIn ->
+                            "Riwayat dan estimasi hanya dapat dilihat. Buka Hari Ini atau Semua untuk mengubah kehadiran."
                         uiState.isKetua == false ->
                             "Hanya ketua tim yang dapat mengubah kehadiran anggota."
                         !bisaUbahKehadiran && adaCatatanBelumTerkirim ->
@@ -329,7 +443,7 @@ internal fun PelacakanJejakScreen(
 // ---------- Shared header ----------
 
 @Composable
-private fun JejakTopBar(onBack: () -> Unit) {
+private fun JejakTopBar(onBack: () -> Unit, title: String = "Jejak") {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -355,7 +469,7 @@ private fun JejakTopBar(onBack: () -> Unit) {
             }
         }
         Text(
-            text = "Jejak",
+            text = title,
             color = JejakBlue,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold
@@ -369,7 +483,8 @@ private fun JejakTopBar(onBack: () -> Unit) {
 internal fun PelacakanJejakTicketContent(
     uiState: PelacakanJejakUiState = PelacakanJejakUiState(),
     onCheckPointClick: () -> Unit = {},
-    onOpenTicket: (String) -> Unit = {}
+    onOpenTicket: (String) -> Unit = {},
+    onOpenHistory: (String) -> Unit = {}
 ) {
     val activeTicket = uiState.activeTicket
     LazyColumn(
@@ -410,7 +525,7 @@ internal fun PelacakanJejakTicketContent(
             item { EmptyTicketCard(text = "Belum ada tiket selesai.") }
         } else {
             items(uiState.finishedTickets) { ticket ->
-                FinishedTicketCard(ticket = ticket, onClick = { ticket.rawBookingId?.let(onOpenTicket) })
+                FinishedTicketCard(ticket = ticket, onClick = { ticket.rawBookingId?.let(onOpenHistory) })
             }
         }
     }
@@ -620,24 +735,7 @@ private fun FinishedTicketCard(ticket: JejakTicketUi, onClick: () -> Unit) {
             }
 
             Spacer(Modifier.height(12.dp))
-            Box(modifier = Modifier.fillMaxWidth()) {
-                DashedDivider(color = JejakBorder)
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(JejakWhite),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_jejak_hiker),
-                        contentDescription = null,
-                        tint = JejakBlue,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
+            DashedDivider(color = JejakBorder)
             Spacer(Modifier.height(12.dp))
 
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -728,9 +826,7 @@ internal fun PelacakanJejakTimelineContent(
     onRetryLoadPosts: () -> Unit = {},
     onDaySelected: (Int) -> Unit = {}
 ) {
-    // Keep the entire route visible after check-in, even when actual/estimated
-    // dates differ from the selected ticket day.
-    val visibleCheckpoints = uiState.postCheckpoints
+    val visibleCheckpoints = JejakTimelineMapper.forDay(uiState.postCheckpoints, uiState.days, uiState.today)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -743,8 +839,13 @@ internal fun PelacakanJejakTimelineContent(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { JejakTopBar(onBack = onBack) }
-        item { HikingSummaryCard(uiState) }
+        item { JejakTopBar(onBack = onBack, title = if (uiState.isHistory) "Riwayat Perjalanan" else "Jejak") }
+        if (!uiState.isHistory || uiState.activeTicket != null) {
+            item { HikingSummaryCard(uiState) }
+        }
+        if (uiState.isHistory && uiState.activeTicket != null) {
+            item { TimelineInfoCard(text = "${uiState.activeTicket.bookingId.orEmpty()}. Hijau: tercatat. Merah: dilewati tanpa absen, dengan rekaman di pos sesudahnya. Abu-abu: belum ada bukti perjalanan. Waktu tiap anggota tersedia di detail pos.") }
+        }
         if (uiState.isLoadingProgress || (uiState.isLoadingPosts && uiState.postCheckpoints.isNotEmpty())) {
             item { ProcessIndicator(if (uiState.postCheckpoints.isEmpty()) "Memuat progres..." else "Memperbarui...") }
         }
@@ -770,7 +871,15 @@ internal fun PelacakanJejakTimelineContent(
             }
         }
         if (uiState.days.isNotEmpty()) {
-            item { DaySelector(uiState.days, onDaySelected) }
+            item { DaySelector(uiState.days, onDaySelected, uiState.today) }
+            val selected = uiState.days.firstOrNull { it.selected }
+            if (!uiState.isHistory && selected != null && !selected.isAll && selected.isoDate != uiState.today) {
+                item {
+                    TimelineInfoCard(text = if (selected.isoDate < uiState.today)
+                        "Riwayat check-in pada hari ini. Untuk check-in baru, buka Hari Ini atau Semua."
+                    else "Estimasi perjalanan. Waktu tiba dapat berubah mengikuti perjalanan aktual.")
+                }
+            }
         }
 
         when {
@@ -791,6 +900,9 @@ internal fun PelacakanJejakTimelineContent(
             }
             uiState.postCheckpoints.isEmpty() -> {
                 item { TimelineInfoCard(text = "Data post belum tersedia") }
+            }
+            visibleCheckpoints.isEmpty() -> {
+                item { TimelineInfoCard(text = if (uiState.isHistory) "Tidak ada rekaman pada tanggal ini. Pilih Semua untuk melihat seluruh pos." else "Belum ada riwayat atau estimasi pada tanggal ini. Lihat Semua untuk seluruh rute.") }
             }
             else -> {
                 val rows = buildTimelineRows(visibleCheckpoints)
@@ -851,10 +963,10 @@ private fun TimelineInfoCard(
 
 @Composable
 private fun HikingSummaryCard(uiState: PelacakanJejakUiState) {
-    val next = uiState.postCheckpoints.firstOrNull { it.state == CheckpointState.Current }
+    val next = uiState.postCheckpoints.firstOrNull { it.isNext }
     val minutes = next?.travelMinutesFromPrevious?.takeIf { it >= 0 }
-    val day = uiState.days.firstOrNull { it.selected }?.title?.let { "${it.trimEnd('!')}!" } ?: "Pendakian"
-    val phase = if (uiState.trackingPhase == "turun") "Turun" else "Mendaki"
+    val day = if (uiState.isHistory) "Riwayat Tim" else uiState.days.firstOrNull { !it.isAll && it.isoDate == uiState.today }?.title ?: "Pendakian"
+    val phase = if (uiState.isHistory) "Selesai" else if (uiState.trackingPhase == "turun") "Turun" else "Mendaki"
     val accent = Color(0xFFFBC433)
     val jakarta = FontFamily(Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium), Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold))
     Surface(
@@ -883,7 +995,10 @@ private fun HikingSummaryCard(uiState: PelacakanJejakUiState) {
                 }
                 Text(
                     text = buildAnnotatedString {
-                        if (minutes != null) {
+                        if (uiState.isHistory) {
+                            append("${uiState.activeTicket?.masukDate.orEmpty()} – ${uiState.activeTicket?.keluarDate.orEmpty()}\n")
+                            append("${uiState.postCheckpoints.count { it.state == CheckpointState.Completed }} kunjungan pos memiliki rekaman tim. Hanya riwayat, tanpa pencatatan baru.")
+                        } else if (minutes != null) {
                             append("Estimasi ")
                             withStyle(SpanStyle(color = accent)) { append("$minutes Menit") }
                             append(" menuju pemberhentian berikutnya.")
@@ -906,10 +1021,15 @@ private fun gateNameFrom(ticket: JejakTicketUi): String = ticket.masukDate
 @Composable
 private fun DaySelector(
     days: List<JejakDayUi>,
-    onDaySelected: (Int) -> Unit = {}
+    onDaySelected: (Int) -> Unit = {},
+    today: String = JejakTimelineMapper.today()
 ) {
     if (days.isEmpty()) return
+    val listState = rememberLazyListState()
+    val selectedIndex = days.indexOfFirst { it.selected }.coerceAtLeast(0)
+    LaunchedEffect(selectedIndex, days.size) { listState.scrollToItem(selectedIndex) }
     LazyRow(
+        state = listState,
         modifier = Modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(20.dp)
     ) {
@@ -933,6 +1053,9 @@ private fun DaySelector(
                         Spacer(Modifier.height(8.dp))
                         Text(day.date, color = if (day.selected) JejakBlue else JejakTextSecondary,
                             fontSize = 14.sp)
+                        if (!day.isAll && day.isoDate == today) {
+                            Text("Hari ini", color = JejakBlue, fontSize = 12.sp)
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -980,13 +1103,25 @@ private fun TimelineRow(
     onClick: () -> Unit = {}
 ) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Text(
-            text = item.times.firstOrNull() ?: "\u2014",
-            modifier = Modifier.width(54.dp).padding(top = 14.dp),
-            fontSize = 16.sp,
-            color = JejakBlue,
-            fontWeight = FontWeight.Medium
-        )
+        Column(
+            modifier = Modifier.width(64.dp).padding(top = 14.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Text(
+                text = item.times.firstOrNull() ?: "\u2014",
+                fontSize = 16.sp,
+                color = JejakBlue,
+                fontWeight = FontWeight.Medium
+            )
+            item.checkedDateLabel?.let { tanggal ->
+                Text(
+                    text = tanggal,
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    color = JejakTextSecondary
+                )
+            }
+        }
         Spacer(Modifier.width(8.dp))
         CheckpointCard(item = item, modifier = Modifier.weight(1f), onClick = onClick)
     }
@@ -998,17 +1133,28 @@ private fun CheckpointCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
-    val borderColor = JejakBorder
+    val borderColor = when (item.state) {
+        CheckpointState.Completed -> JejakGreen
+        CheckpointState.Skipped -> JejakDanger
+        CheckpointState.Upcoming -> JejakBorder
+    }
     val bg = JejakWhite
     val titleColor = when (item.state) {
         CheckpointState.Upcoming -> JejakGreyMid
-        CheckpointState.Current -> JejakBlue
+        CheckpointState.Skipped -> JejakDanger
         CheckpointState.Completed -> JejakTextSubtle
     }
     val descColor = when (item.state) {
-        CheckpointState.Current -> JejakBlue
+        CheckpointState.Skipped -> JejakDanger
         CheckpointState.Completed -> JejakTextSecondary
         else -> JejakGreyMid
+    }
+    // Label "Berikutnya" terpisah dari warna kartu: warna tetap mengikuti status.
+    val statusDescription = when {
+        item.checkedAtLabel != null -> item.checkedAtLabel
+        item.state == CheckpointState.Skipped -> "Dilewati · tidak check-in"
+        item.state == CheckpointState.Upcoming -> "Belum check-in"
+        else -> item.description
     }
 
     Surface(
@@ -1016,7 +1162,7 @@ private fun CheckpointCard(
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .let {
-                if (onClick != null && item.state != CheckpointState.Upcoming) {
+                if (onClick != null) {
                     it.clickable(onClick = onClick)
                 } else it
             },
@@ -1031,16 +1177,29 @@ private fun CheckpointCard(
             StatusDot(state = item.state)
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.name,
-                    color = titleColor,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = item.name,
+                        color = titleColor,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (item.isNext) {
+                        Spacer(Modifier.width(8.dp))
+                        Surface(shape = RoundedCornerShape(6.dp), color = JejakBlue.copy(alpha = 0.12f)) {
+                            Text(
+                                text = "Berikutnya",
+                                color = JejakBlue,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (item.state == CheckpointState.Current) "Checkpoint selanjutnya"
-                        else item.checkedAtLabel ?: item.description,
+                    text = statusDescription,
                     color = descColor,
                     fontSize = 14.sp
                 )
@@ -1055,10 +1214,10 @@ private fun CheckpointCard(
 
 @Composable
 private fun StatusDot(state: CheckpointState) {
-    val (bg, glyph, glyphColor) = when (state) {
-        CheckpointState.Completed -> Triple(JejakDarkGreen, "\u2713", JejakWhite)
-        CheckpointState.Current -> Triple(JejakBlue, "\u2713", JejakWhite)
-        CheckpointState.Upcoming -> Triple(JejakGreyMid, "\u2713", JejakWhite)
+    val (bg, glyph) = when (state) {
+        CheckpointState.Completed -> JejakGreen to "\u2713"
+        CheckpointState.Skipped -> JejakDanger to "!"
+        CheckpointState.Upcoming -> JejakGreyMid to ""
     }
     Box(
         modifier = Modifier
@@ -1070,7 +1229,7 @@ private fun StatusDot(state: CheckpointState) {
         if (glyph.isNotEmpty()) {
             Text(
                 text = glyph,
-                color = glyphColor,
+                color = JejakWhite,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -1094,11 +1253,13 @@ private fun MemberAvatarStack(names: List<String>) {
     if (names.isEmpty()) return
     val tampil = names.take(3)
     val sisa = names.size - tampil.size
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy((-8).dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         tampil.forEachIndexed { i, nama ->
             Box(
                 modifier = Modifier
-                    .offset(x = if (i == 0) 0.dp else (-8).dp)
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(MemberAvatarColors[i % MemberAvatarColors.size])
@@ -1106,7 +1267,7 @@ private fun MemberAvatarStack(names: List<String>) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = inisial(nama),
+                    text = memberInitials(nama),
                     color = JejakWhite,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold
@@ -1116,7 +1277,6 @@ private fun MemberAvatarStack(names: List<String>) {
         if (sisa > 0) {
             Box(
                 modifier = Modifier
-                    .offset(x = (-8).dp)
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(JejakGreyMid)
@@ -1133,15 +1293,6 @@ private fun MemberAvatarStack(names: List<String>) {
         }
     }
 }
-
-/** "Satria Bagus" â†’ "SB"; nama satu kata â†’ huruf pertama. */
-private fun inisial(nama: String): String =
-    nama.trim()
-        .split(" ")
-        .filter { it.isNotEmpty() }
-        .take(2)
-        .map { it.first().uppercaseChar() }
-        .joinToString("")
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 917)
 @Composable

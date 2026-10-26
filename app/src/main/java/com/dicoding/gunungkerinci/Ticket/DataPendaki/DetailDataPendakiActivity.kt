@@ -160,8 +160,8 @@ class DetailDataPendakiActivity : AppCompatActivity() {
 
                 val nama =
                     listOfNotNull(
-                        biodata.first_name,
-                        biodata.last_name
+                        biodata.firstName,
+                        biodata.lastName
                     )
                         .joinToString(" ")
                         .trim()
@@ -178,7 +178,7 @@ class DetailDataPendakiActivity : AppCompatActivity() {
 
                 val jenisKelamin =
                     when (
-                        biodata.jenis_kelamin
+                        biodata.jenisKelamin
                             ?.lowercase()
                     ) {
                         "l" -> "Pria"
@@ -188,7 +188,7 @@ class DetailDataPendakiActivity : AppCompatActivity() {
 
                 val tanggalLahir =
                     formatTanggalLahir(
-                        biodata.tanggal_lahir
+                        biodata.tanggalLahir
                     )
 
                 val alamat =
@@ -207,7 +207,7 @@ class DetailDataPendakiActivity : AppCompatActivity() {
                     nama = nama.ifBlank { "-" },
 
                     idPendaki =
-                        pendaki.id_bio,
+                        pendaki.bioId,
 
                     kewarganegaraan =
                         kewarganegaraan,
@@ -226,11 +226,11 @@ class DetailDataPendakiActivity : AppCompatActivity() {
                         alamat,
 
                     noTelepon =
-                        biodata.no_hp.orEmpty()
+                        biodata.noHp.orEmpty()
                             .ifBlank { "-" },
 
                     noDarurat =
-                        biodata.no_hp_darurat.orEmpty()
+                        biodata.noHpDarurat.orEmpty()
                             .ifBlank { "-" },
 
                     status =
