@@ -15,7 +15,7 @@ data class CheckpointQrRequest(
     /** Fase kunjungan "naik"/"turun" (wajib di kontrak v2). */
     @SerializedName("phase") val phase: String? = null,
     /** Identitas kejadian untuk retry idempoten (dibuat sekali di mobile). */
-    @SerializedName("client_event_id") val clientEventId: String? = null,
+    @SerializedName("id_client_event") val clientEventId: String? = null,
     /** Waktu kejadian ISO-8601 (diperoleh dari jam perangkat, dikirim apa adanya). */
     @SerializedName("recorded_at") val recordedAt: String? = null,
     @SerializedName("altitude") val altitude: Double? = null,

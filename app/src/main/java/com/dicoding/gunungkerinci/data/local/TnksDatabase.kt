@@ -33,7 +33,7 @@ import com.dicoding.gunungkerinci.data.local.warning.PeringatanDiniMetaEntity
         PeringatanDiniEntity::class,
         PeringatanDiniMetaEntity::class
     ],
-    version = 21,
+    version = 22,
     exportSchema = false
 )
 abstract class TnksDatabase : RoomDatabase() {
@@ -46,6 +46,16 @@ abstract class TnksDatabase : RoomDatabase() {
     abstract fun peringatanDiniDao(): PeringatanDiniDao
 
     companion object {
+        internal val CLIENT_EVENT_PREFIX_MIGRATION = object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Salin tabel agar rename juga kompatibel dengan SQLite Android lama.
+                db.execSQL("""CREATE TABLE `checkpoint_logs_event_new` (`id` TEXT NOT NULL, `server_id` INTEGER, `id_booking` TEXT NOT NULL, `id_pendaki` TEXT NOT NULL, `id_post` INTEGER NOT NULL, `phase` TEXT NOT NULL, `id_client_event` TEXT, `is_summit` INTEGER NOT NULL DEFAULT 0, `method` TEXT NOT NULL, `latitude` REAL, `longitude` REAL, `altitude` REAL, `accuracy` REAL, `battery_level` INTEGER, `checked_at` INTEGER NOT NULL, `sync_status` TEXT NOT NULL, `retry_count` INTEGER NOT NULL, `location_recorded_at` INTEGER, PRIMARY KEY(`id`))""")
+                db.execSQL("INSERT INTO `checkpoint_logs_event_new` (`id`, `server_id`, `id_booking`, `id_pendaki`, `id_post`, `phase`, `id_client_event`, `is_summit`, `method`, `latitude`, `longitude`, `altitude`, `accuracy`, `battery_level`, `checked_at`, `sync_status`, `retry_count`, `location_recorded_at`) SELECT `id`, `server_id`, `id_booking`, `id_pendaki`, `id_post`, `phase`, `client_event_id`, `is_summit`, `method`, `latitude`, `longitude`, `altitude`, `accuracy`, `battery_level`, `checked_at`, `sync_status`, `retry_count`, `location_recorded_at` FROM `checkpoint_logs`")
+                db.execSQL("DROP TABLE `checkpoint_logs`")
+                db.execSQL("ALTER TABLE `checkpoint_logs_event_new` RENAME TO `checkpoint_logs`")
+            }
+        }
+
         internal val CONSISTENT_COLUMN_NAMES_MIGRATION = object : Migration(20, 21) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""CREATE TABLE `tracking_posts_naming_new` (`id` INTEGER NOT NULL, `id_gate` INTEGER NOT NULL, `nama` TEXT NOT NULL, `urutan` INTEGER NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `altitude` REAL, `radius_meter` REAL NOT NULL, `qr_code_value` TEXT, `status` TEXT NOT NULL, `estimated_time_minutes` INTEGER, `temperature_c` REAL, `distance_to_summit_m` INTEGER, `distance_to_next_m` INTEGER, `is_summit` INTEGER NOT NULL DEFAULT 0, `estimated_descent_time_minutes` INTEGER, `mountain_status` TEXT, `map_image_url` TEXT, `water_source_status` TEXT, `camping_status` TEXT, PRIMARY KEY(`id`))""")
@@ -218,6 +228,7 @@ abstract class TnksDatabase : RoomDatabase() {
                     })
                     .addMigrations(LOCAL_ID_AND_POST_INFO_MIGRATION)
                     .addMigrations(CONSISTENT_COLUMN_NAMES_MIGRATION)
+                    .addMigrations(CLIENT_EVENT_PREFIX_MIGRATION)
                     .fallbackToDestructiveMigration()
                     .build().also { INSTANCE = it }
             }

@@ -12,7 +12,7 @@ data class CheckpointV2Response(
 
 data class CheckpointV2Data(
     @SerializedName("checkpoint_log_id") val checkpointLogId: Int,
-    @SerializedName("client_event_id") val clientEventId: String? = null,
+    @SerializedName("id_client_event") val clientEventId: String? = null,
     @SerializedName("pendaki_id") val pendakiId: String? = null,
     @SerializedName("phase") val phase: String,
     @SerializedName("checked_at") val checkedAt: String? = null,

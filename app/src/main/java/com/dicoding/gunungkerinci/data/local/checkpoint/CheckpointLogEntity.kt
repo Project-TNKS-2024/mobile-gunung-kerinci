@@ -16,7 +16,7 @@ data class CheckpointLogEntity(
     /** Fase kunjungan "naik"/"turun". Log lama migrasi ke "naik". */
     val phase: String = TrackingPhase.NAIK.serialized,
     /** Identitas kejadian untuk retry idempoten; dibuat sekali dan tidak diubah. */
-    @ColumnInfo(name = "client_event_id") val clientEventId: String? = null,
+    @ColumnInfo(name = "id_client_event") val clientEventId: String? = null,
     /** Penanda puncak jalur — dipakai worker untuk dependensi summit→turun. */
     @ColumnInfo(name = "is_summit", defaultValue = "0") val isSummit: Boolean = false,
     val method: String,

@@ -7,7 +7,7 @@ data class ManualCheckInRequest(
     @SerializedName("latitude") val latitude: Double,
     @SerializedName("longitude") val longitude: Double,
     @SerializedName("phase") val phase: String? = null,
-    @SerializedName("client_event_id") val clientEventId: String? = null,
+    @SerializedName("id_client_event") val clientEventId: String? = null,
     @SerializedName("recorded_at") val recordedAt: String? = null,
     @SerializedName("pendaki_id") val pendakiId: String? = null,
     @SerializedName("altitude") val altitude: Double? = null,

@@ -51,7 +51,7 @@ interface CheckpointLogDao {
     @Query("UPDATE checkpoint_logs SET sync_status = :status WHERE id = :id")
     suspend fun updateStatus(id: String, status: String)
 
-    @Query("UPDATE checkpoint_logs SET client_event_id = :clientEventId WHERE id = :id")
+    @Query("UPDATE checkpoint_logs SET id_client_event = :clientEventId WHERE id = :id")
     suspend fun setClientEventId(id: String, clientEventId: String)
 
     @Query("UPDATE checkpoint_logs SET sync_status = :status, server_id = :serverId WHERE id = :id")

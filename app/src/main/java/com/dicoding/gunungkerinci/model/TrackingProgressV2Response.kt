@@ -65,19 +65,21 @@ data class TrackingVisitV2(
 )
 
 
+// Nama lama hanya untuk membaca cache progres sebelum perubahan API.
 data class CheckpointMemberNote(
-    @SerializedName("pendaki_id") val pendakiId: String,
-    @SerializedName("post_id") val postId: Int,
+    @SerializedName(value = "id_pendaki", alternate = ["pendaki_id"]) val pendakiId: String,
+    @SerializedName(value = "id_post", alternate = ["post_id"]) val postId: Int,
     @SerializedName("phase") val phase: String,
     @SerializedName("note") val note: String,
-    @SerializedName("updated_at") val updatedAt: String? = null
+    @SerializedName("updated_at") val updatedAt: String? = null,
+    @SerializedName("id_booking") val bookingId: String? = null
 ) {
     val key: String get() = "$phase:$postId:$pendakiId"
 }
 
 data class SaveCheckpointMemberNoteRequest(
-    @SerializedName("pendaki_id") val pendakiId: String,
-    @SerializedName("post_id") val postId: Int,
+    @SerializedName("id_pendaki") val pendakiId: String,
+    @SerializedName("id_post") val postId: Int,
     @SerializedName("phase") val phase: String,
     @SerializedName("note") val note: String
 )

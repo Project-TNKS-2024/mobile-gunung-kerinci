@@ -13,7 +13,8 @@ data class DisasterReportResponse(
 data class DisasterReportData(
     @SerializedName("id") val id: Int,
     @SerializedName("status") val status: String?,
-    @SerializedName("created_at") val createdAt: String?
+    @SerializedName("created_at") val createdAt: String?,
+    @SerializedName("id_client_event") val clientEventId: String? = null
 )
 
 /** Respons GET /api/sos/disaster-reports. */

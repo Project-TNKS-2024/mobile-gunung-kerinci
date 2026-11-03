@@ -425,7 +425,7 @@ interface ApiService {
         @Part("latitude") latitude: RequestBody?,
         @Part("longitude") longitude: RequestBody?,
         @Part lampiran: MultipartBody.Part?,
-        @Part("client_event_id") clientEventId: RequestBody? = null,
+        @Part("id_client_event") clientEventId: RequestBody? = null,
         @Part("location_recorded_at") locationRecordedAt: RequestBody? = null
     ): Response<DisasterReportResponse>
 
