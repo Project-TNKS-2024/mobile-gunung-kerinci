@@ -1,69 +1,39 @@
-# Penyelarasan TDD mobile dengan skripsi
+# Unit testing mobile sesuai rancangan skripsi
 
-Diperbarui 20 Oktober 2026. Acuan: tabel TDD pada skripsi-v32-revisi-uat.docx. Satu metode pengujian ber-ID mewakili satu baris skenario skripsi; beberapa masukan digabung jika menguji aturan yang sama.
+Diperbarui 5 November 2026. Acuan: lembar-persetujuan/LEMBAR PERSETUJUAN UNIT TESTING.docx.
 
-| Kelas | Sebelum penyelarasan mobile | Sesudah | Hasil eksekusi |
-|---|---:|---:|---|
-| PelacakanJejakTddTest | 10 | 7 | 7 lulus |
-| PeringatanDiniTddTest | 8 | 6 | 6 lulus |
-| PanicButtonTddTest | 8 | 6 | 6 lulus |
-| Total TDD skripsi | 26 | 19 | 19 lulus |
+Setiap skenario memiliki satu metode @Test: 7 Pelacakan Jejak, 6 Peringatan Dini, dan 6 SOS. Variasi input hanya digunakan untuk memeriksa perilaku dan hasil dalam skenario yang sama. Penyimpanan tiruan dan Robolectric tetap dipakai jika diperlukan untuk menjalankan skenario tanpa server atau perangkat fisik.
 
-Jumlah awal kelas peringatan di mobile adalah 8, sedangkan tabel rancangan lama skripsi berisi 7. Penyelarasan memakai isi tabel revisi 7–6–6, bukan sekadar pengurangan jumlah.
-
-## Pemetaan skenario
-
-| ID | Perilaku yang diperiksa |
+| ID | Skenario rancangan |
 |---|---|
-| TDD-A01 | QR valid menghasilkan identitas pos; format salah dan kosong ditolak. |
-| TDD-A02 | Koordinat dalam rentang diterima, koordinat di luar rentang ditolak; GPS opsional pada QR. |
-| TDD-A03 | Hasil pemeriksaan radius dipetakan ke status dalam/luar radius sebagai dasar konfirmasi. |
-| TDD-A04 | Itinerary terurut naik–turun, puncak tunggal, progres per fase, dan kunjungan berikutnya sesuai perjalanan. |
-| TDD-A05 | Identitas booking/pendaki/pos/fase dibedakan; respons berhasil/ulang cocok diterima dan konflik/penolakan ditolak. |
-| TDD-A06 | Kehadiran server dan penanda lokal dipetakan pada pos/fase tepat; pending berbeda dari status server. |
-| TDD-A07 | Pembatalan membersihkan kunjungan terpilih tanpa menghapus fase lainnya. |
-| TDD-B01 | Daftar kosong dan pencabutan membersihkan peringatan serta popup tanpa dianggap gagal jaringan. |
-| TDD-B02 | Tingkat bahaya didahulukan, lalu waktu terbaru pada tingkat yang sama. |
-| TDD-B03 | Popup dapat ditutup, polling yang sama tidak membukanya otomatis, dan pengguna dapat membukanya kembali. |
-| TDD-B04 | Cache tetap tersedia dengan waktu dan penanda usang saat gagal sementara; berbeda dari daftar kosong sukses. |
-| TDD-B05 | Respons 401/403 membersihkan state peringatan dan menghentikan pemantauan melalui siklus hidup layanan. |
-| TDD-B06 | Peringatan baru memicu alarm, penghentian mempertahankan informasi, polling sama tidak mengulang, pencabutan menghapus alarm/notifikasi. |
-| TDD-C01 | Lokasi dan tingkat low/medium/high valid; lokasi hilang/tidak valid dan tingkat tidak dikenal ditolak. |
-| TDD-C02 | Pesan tambahan pemicu SOS opsional dan dibatasi 1.000 karakter. |
-| TDD-C03 | Isian laporan wajib; lampiran opsional harus memenuhi format dan batas ukuran. |
-| TDD-C04 | Kegagalan jaringan diputuskan untuk antrean SOS, bukan penolakan biasa. |
-| TDD-C05 | Jaringan/401/408/429/5xx dapat dicoba ulang; 403/422 tidak dicoba ulang. |
-| TDD-C06 | Chat lokal terikat sesi SOS, berstatus PENDING, dan dapat dihapus tanpa menghapus sesi lain. |
+| TDD-A01 | Menguji pembacaan format QR Code pos yang valid, salah, dan kosong. |
+| TDD-A02 | Menguji validasi rentang koordinat pada check-in QR. |
+| TDD-A03 | Menguji pemetaan hasil pemeriksaan radius pos. |
+| TDD-A04 | Menguji penyusunan urutan dan progres kunjungan naik–turun. |
+| TDD-A05 | Menguji pengenalan kunjungan tercatat dan hasil sinkronisasi ulang. |
+| TDD-A06 | Menguji pemetaan kehadiran anggota dari data server dan catatan lokal. |
+| TDD-A07 | Menguji perubahan catatan lokal setelah pembatalan kehadiran diizinkan. |
+| TDD-B01 | Menguji keadaan peringatan ketika daftar aktif kosong atau menjadi kosong. |
+| TDD-B02 | Menguji pemilihan prioritas peringatan aktif. |
+| TDD-B03 | Menguji penutupan dan pembukaan kembali popup peringatan. |
+| TDD-B04 | Menguji penggunaan data tersimpan ketika pembaruan peringatan gagal sementara. |
+| TDD-B05 | Menguji perubahan status peringatan dan pemantauan ketika permintaan pemantauan menerima respons 401 atau 403. |
+| TDD-B06 | Menguji keputusan mengaktifkan dan menghentikan alarm berdasarkan perubahan status peringatan. |
+| TDD-C01 | Menguji validasi koordinat dan tingkat bahaya pada pemicu SOS. |
+| TDD-C02 | Menguji penyiapan nomor tujuan panggilan darurat berdasarkan kontak petugas. |
+| TDD-C03 | Menguji validasi isian dan lampiran laporan potensi bencana. |
+| TDD-C04 | Menguji keputusan menyimpan SOS ke antrean ketika pengiriman mengalami gangguan jaringan. |
+| TDD-C05 | Menguji keputusan pengiriman ulang SOS berdasarkan jenis kegagalan. |
+| TDD-C06 | Menguji penyimpanan dan penghapusan pesan teks pada antrean percakapan lokal menggunakan penyimpanan tiruan. |
 
-## Pelaksanaan dan bukti
+Pemeriksaan tambahan pergantian hari, penyaringan riwayat harian, cadangan gambar peta, respons tampilan terlambat, format waktu, dan batas panjang pesan SOS dihapus dari suite ini. Fungsi pembantu yang tidak dipakai turut dihapus. Kode fitur aplikasi dan dokumen rancangan tidak diubah.
 
-Pemeriksaan awal terhadap tiga kelas lama berhasil sebelum perubahan. Setelah penyelarasan, pengujian terarah berhasil dengan 19 metode, tanpa kegagalan, error, atau pengujian dilewati. Seluruh unit test debug kemudian dijalankan: **81 pengujian dalam 14 kelas lulus**, failures=0, errors=0, skipped=0.
+## Verifikasi
 
-Perintah pengujian terarah:
+Pencocokan ID dengan DOCX: 19 ID unik, satu metode per ID. Seluruh unit test debug dijalankan ulang: **19/19 lulus**, failures=0, errors=0, skipped=0.
 
-```powershell
-.\gradlew.bat :app:testDebugUnitTest --offline --tests com.dicoding.gunungkerinci.PelacakanJejakTddTest --tests com.dicoding.gunungkerinci.PeringatanDiniTddTest --tests com.dicoding.gunungkerinci.PanicButtonTddTest --console=plain
-```
+Perintah: `./gradlew :app:testDebugUnitTest --offline --console=plain`.
 
-Perintah seluruh unit test:
+Bukti XML: `app/build/test-results/testDebugUnitTest/`. Ringkasan terbaru: bagian `simplification_2026_11_05` dalam `docs/tdd-skripsi-19-results.json`; bagian lain pada JSON merupakan hasil historis.
 
-```powershell
-.\gradlew.bat :app:testDebugUnitTest --offline --console=plain
-```
-
-Laporan HTML: app/build/reports/tests/testDebugUnitTest/index.html.
-Laporan XML: app/build/test-results/testDebugUnitTest/TEST-com.dicoding.gunungkerinci.*TddTest.xml.
-Ringkasan tersimpan: docs/tdd-skripsi-19-results.json.
-
-Pelacakan dan SOS memakai JVM dengan DAO in-memory pada batas penyimpanan. Peringatan memakai Robolectric SDK 33 agar penghentian layanan dan notifikasi Android diuji melalui perilaku yang ada. Pengujian ini tidak membuktikan keluaran audio perangkat fisik, penerimaan backend nyata, atau keberhasilan pertolongan. Pengujian regresi lain tetap dipertahankan; 19 adalah jumlah suite TDD skripsi, bukan seluruh unit test aplikasi.
-
-Perubahan produksi tidak diperlukan. Dokumen skripsi dan Notion tidak diperbarui dalam pekerjaan mobile ini. Angka hasil lama di skripsi harus diselaraskan terpisah dengan bukti eksekusi terbaru jika diminta.
-
-
-## Pembaruan penghapusan atas permintaan pengguna
-
-Enam berkas berisi 36 pengujian dihapus sesuai instruksi pengguna: BiayaTambahanTest.kt, BottomNavigationTest.kt, JejakTimelineTest.kt, TicketNotificationSelectionTest.kt, TiketStatusTest.kt, WarningNotificationTest.kt. Tiga berkas TDD skripsi tetap berjumlah 7, 6, dan 6; lima berkas pengujian lain tetap berjumlah 26. Eksekusi ulang seluruh unit test setelah penghapusan: **45/45 lulus dalam 8 kelas**, failures=0, errors=0, skipped=0. Angka 81 pada bagian sebelumnya merupakan hasil historis sebelum penghapusan. Ringkasan JSON dan laporan Gradle sudah memuat hasil terbaru.
-
-## Status akhir setelah penghapusan 26 pengujian lainnya
-
-Atas permintaan lanjutan pengguna, lima file berikut juga dihapus: CheckpointOfflineStateTest.kt, CheckpointResponseHandlingTest.kt, LocationDetailDistanceTest.kt, ProfileAndTicketRegressionTest.kt, TrackingVisitUiMapperTest.kt. Kini hanya tiga kelas TDD skripsi yang dipertahankan (7 Pelacakan, 6 Peringatan, 6 SOS). Eksekusi ulang seluruh unit test debug setelah penghapusan: **19/19 lulus dalam 3 kelas**, failures=0, errors=0, skipped=0. Angka 81 dan 45 pada bagian sebelumnya merupakan hasil historis. Total 62 pengujian di luar tiga kelas TDD telah dihapus atas instruksi pengguna.
+Hasil ini tidak mencakup tes contoh perangkat pada app/src/androidTest, APK pada HP fisik, atau backend nyata.

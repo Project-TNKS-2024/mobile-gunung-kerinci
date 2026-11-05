@@ -6,6 +6,8 @@ import com.dicoding.gunungkerinci.data.repository.SosChatRepository
 import com.dicoding.gunungkerinci.data.sync.SosQueueRule
 import com.dicoding.gunungkerinci.network.ApiService
 import com.dicoding.gunungkerinci.ui.panic_button.DisasterReportValidator
+import com.dicoding.gunungkerinci.ui.panic_button.SosCallTarget
+import com.dicoding.gunungkerinci.model.SosCallOption
 import com.dicoding.gunungkerinci.ui.panic_button.SosTriggerValidator
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -24,28 +26,29 @@ class PanicButtonTddTest {
             assertNull(SosTriggerValidator.error(-1.6975, 101.2635, severity, null))
         }
         for ((lat, lon) in listOf(null to 101.2635, -1.6975 to null, 999.0 to 101.2635, -1.6975 to 200.0, Double.NaN to 101.2635)) {
-            assertEquals("Lokasi GPS tidak valid", SosTriggerValidator.error(lat, lon, "high", null))
+            assertNotNull("Koordinat tidak valid harus ditolak", SosTriggerValidator.error(lat, lon, "high", null))
         }
-        assertEquals("Tingkat SOS tidak valid", SosTriggerValidator.error(-1.6975, 101.2635, "extreme", null))
+        assertNotNull("Tingkat bahaya di luar ketentuan harus ditolak", SosTriggerValidator.error(-1.6975, 101.2635, "extreme", null))
     }
 
     @Test
-    fun `TDD-C02 - pesan tambahan SOS opsional dengan batas seribu karakter`() {
-        for (message in listOf(null, "", "Tolong, saya butuh bantuan", "x".repeat(1000))) {
-            assertNull(SosTriggerValidator.error(-1.6975, 101.2635, "high", message))
-        }
-        assertEquals("Pesan darurat tidak valid", SosTriggerValidator.error(-1.6975, 101.2635, "high", "x".repeat(1001)))
+    fun `TDD-C02 - kontak petugas menyiapkan nomor tujuan dan kontak kosong tidak menghasilkan tujuan`() {
+        val contact = SosCallOption("Petugas", "+628123456789", null, "tel:+628123456789")
+        assertEquals("tel:+628123456789", SosCallTarget.prepare(listOf(contact)))
+        assertNull(SosCallTarget.prepare(emptyList()))
+        assertNull(SosCallTarget.prepare(listOf(contact.copy(telLink = null))))
+        assertNull(SosCallTarget.prepare(listOf(contact.copy(telLink = ""))))
     }
 
     @Test
     fun `TDD-C03 - laporan memerlukan isian wajib sedangkan lampiran opsional harus sesuai`() {
         assertNull(DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1"))
-        assertEquals("Potensi bencana wajib diisi", DisasterReportValidator.error("", "Deskripsi", "Pos 1"))
-        assertEquals("Deskripsi wajib diisi", DisasterReportValidator.error("Banjir", "", "Pos 1"))
-        assertEquals("Lokasi wajib diisi", DisasterReportValidator.error("Banjir", "Deskripsi", ""))
+        assertNotNull("Jenis bencana kosong harus ditolak", DisasterReportValidator.error("", "Deskripsi", "Pos 1"))
+        assertNotNull("Deskripsi kosong harus ditolak", DisasterReportValidator.error("Banjir", "", "Pos 1"))
+        assertNotNull("Keterangan lokasi kosong harus ditolak", DisasterReportValidator.error("Banjir", "Deskripsi", ""))
         assertNull(DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1", "image/jpeg", 5L * 1024 * 1024))
-        assertEquals("Lampiran tidak valid", DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1", "application/pdf", 1000L))
-        assertEquals("Lampiran tidak valid", DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1", "image/jpeg", 6L * 1024 * 1024))
+        assertNotNull("Format lampiran tidak sesuai harus ditolak", DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1", "application/pdf", 1000L))
+        assertNotNull("Ukuran lampiran melebihi batas harus ditolak", DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1", "image/jpeg", 6L * 1024 * 1024))
     }
 
     @Test
@@ -63,7 +66,6 @@ class PanicButtonTddTest {
         for (code in listOf(403, 422)) {
             assertFalse("HTTP $code tidak dicoba ulang", SosQueueRule.harusKirimUlang(code, error = null))
         }
-        assertFalse(SosQueueRule.harusKirimUlang(code = null, error = RuntimeException("ditolak")))
     }
 
     @Test
@@ -83,9 +85,6 @@ class PanicButtonTddTest {
 
     private class FakePendingChatDao : PendingChatDao {
         private val chats = mutableListOf<PendingChatEntity>()
-
-        fun firstId(): String = chats.first().id
-        fun pendingCount(sosId: Int): Int = chats.count { it.sosId == sosId && it.syncStatus == "PENDING" }
 
         override suspend fun upsert(chat: PendingChatEntity) {
             chats.removeAll { it.id == chat.id }

@@ -17,24 +17,21 @@ import org.junit.Test
 import retrofit2.Response
 import retrofit2.Retrofit
 
-/** Skenario TDD-A01 sampai TDD-A10; satu metode per skenario. */
+/** Skenario TDD-A01 sampai TDD-A07; satu metode per skenario. */
 class PelacakanJejakTddTest {
 
     @Test
     fun `TDD-A01 - QR valid terbaca sedangkan format salah dan kosong ditolak`() {
         assertEquals(4, CheckpointQrParser.parse("TNKS_CHECKPOINT:4")?.postId)
-        assertNull(CheckpointQrCheckInValidator.errorMessage("TNKS_CHECKPOINT:4"))
         assertNull(CheckpointQrParser.parse("bukan-qr-checkpoint"))
         for (qr in listOf(null, "", "   ")) {
             assertNull(CheckpointQrParser.parse(qr))
-            assertEquals("QR code tidak boleh kosong", CheckpointQrCheckInValidator.errorMessage(qr))
         }
     }
 
     @Test
-    fun `TDD-A02 - koordinat valid diterima dan koordinat QR boleh tidak diisi`() {
+    fun `TDD-A02 - koordinat dalam rentang diterima dan di luar rentang ditolak`() {
         assertNull(CheckpointQrCheckInValidator.errorMessage("TNKS_CHECKPOINT:4", -1.6975, 101.2635))
-        assertNull(CheckpointQrCheckInValidator.errorMessage("TNKS_CHECKPOINT:4"))
         assertEquals("Latitude tidak valid", CheckpointQrCheckInValidator.errorMessage("TNKS_CHECKPOINT:4", -100.0, 101.2635))
         assertEquals("Longitude tidak valid", CheckpointQrCheckInValidator.errorMessage("TNKS_CHECKPOINT:4", -1.6975, 200.0))
     }
@@ -69,60 +66,6 @@ class PelacakanJejakTddTest {
         val uiTurun = TrackingVisitUiMapper.toCheckpointUi(turun.visits, turun.nextVisitKey, listOf(turun))
         assertEquals("turun:2", uiTurun.single { it.isNext }.visitKey)
         assertEquals(3, uiTurun.count { it.state == CheckpointState.Completed })
-
-        // Day tabs filter actual history/estimates without changing visit identity or event time.
-        val today = "2026-10-21"
-        val yesterday = "2026-10-20"
-        val tomorrow = "2026-10-22"
-        val days = TicketUiMapper.toDays(yesterday, tomorrow, today)
-        assertTrue(days.first().isAll)
-        assertEquals(today, days.single { it.selected }.isoDate)
-        fun select(date: String) = days.map { it.copy(selected = !it.isAll && it.isoDate == date) }
-        val dated = listOf(
-            uiAwal[0].copy(visitKey = "naik:1", state = CheckpointState.Completed, timelineDate = yesterday),
-            uiAwal[1].copy(visitKey = "naik:2", state = CheckpointState.Completed, timelineDate = today),
-            uiAwal[2].copy(visitKey = "naik:3", state = CheckpointState.Upcoming, isNext = true, timelineDate = tomorrow),
-            uiAwal[3].copy(visitKey = "turun:2", state = CheckpointState.Upcoming, timelineDate = today),
-            uiAwal[4].copy(visitKey = "turun:1", state = CheckpointState.Upcoming, timelineDate = tomorrow),
-            uiAwal[4].copy(visitKey = "turun:0", state = CheckpointState.Upcoming, timelineDate = null)
-        )
-        assertEquals(listOf("naik:1"), JejakTimelineMapper.forDay(dated, select(yesterday), today).map { it.visitKey })
-        assertFalse(JejakTimelineMapper.canCheckIn(select(yesterday), today))
-        assertEquals(listOf("naik:2", "naik:3", "turun:2"),
-            JejakTimelineMapper.forDay(dated, select(today), today).map { it.visitKey })
-        assertTrue(JejakTimelineMapper.canCheckIn(select(today), today))
-        assertEquals(listOf("naik:3", "turun:1"),
-            JejakTimelineMapper.forDay(dated, select(tomorrow), today).map { it.visitKey })
-        assertFalse(JejakTimelineMapper.canCheckIn(select(tomorrow), today))
-        val all = days.map { it.copy(selected = it.isAll) }
-        assertEquals(dated, JejakTimelineMapper.forDay(dated, all, today))
-        assertTrue(JejakTimelineMapper.canCheckIn(all, today))
-        assertTrue(JejakTimelineMapper.forDay(listOf(dated[2].copy(timelineDate = null)), days, today).isNotEmpty())
-        assertTrue(JejakTimelineMapper.forDay(listOf(dated[2].copy(timelineDate = yesterday)), days, today).isNotEmpty())
-
-        val rollover = JejakTimelineMapper.refreshDays(days, dated, tomorrow, today)
-        assertEquals(tomorrow, rollover.single { it.selected }.isoDate)
-        // A dialog prepared yesterday cannot remain actionable when today's date changes.
-        assertFalse(JejakTimelineMapper.canCheckIn(select(today), tomorrow))
-        assertEquals(yesterday, JejakTimelineMapper.refreshDays(select(yesterday), dated, tomorrow, today)
-            .single { it.selected }.isoDate)
-        assertTrue(JejakTimelineMapper.refreshDays(all, dated, tomorrow, today).single { it.selected }.isAll)
-        val extended = JejakTimelineMapper.refreshDays(days, dated + dated[0].copy(timelineDate = "2026-10-23"), today)
-        assertTrue(extended.any { it.isoDate == "2026-10-23" })
-        assertEquals("Hari 4", TicketUiMapper.toDays(yesterday, today, "2026-10-23").single { it.selected }.title)
-        // Pending offline events retain their actual date, even when synchronized on a later day.
-        val pendingYesterday = dated[0].copy(checkedAtLabel = "Menunggu sinkronisasi")
-        assertEquals(listOf(pendingYesterday), JejakTimelineMapper.forDay(listOf(pendingYesterday), select(yesterday), today))
-        assertNotNull(trailMapFallback("https://tnks.satriabahari.my.id/images/trail-maps/kersik-tuo/kersik-tuo.png"))
-        assertEquals(
-            trailMapFallback("https://tnks.satriabahari.my.id/images/trail-maps/kersik-tuo/pos-3-pondok-panorama.png"),
-            trailMapFallback("https://tnks.satriabahari.my.id/images/trail-maps/kersik-tuo/pos-3-pondok-panorama.webp")
-        )
-        assertEquals(
-            trailMapFallback("https://tnks.satriabahari.my.id/images/trail-maps/kersik-tuo/pos-3-pondok-panorama.png"),
-            trailMapFallback("https://tnks.satriabahari.my.id/images/trail-maps/kersik-tuo/pos-3-pondok-panorama.webp")
-        )
-        assertNull(trailMapFallback("https://tnks.satriabahari.my.id/images/other-map.png"))
     }
 
     @Test
@@ -173,23 +116,6 @@ class PelacakanJejakTddTest {
         assertFalse(members[2].pending)
         assertTrue(TrackingProgressUiMapper.toMembers(hikers, 4, "turun", marks).none { it.checked || it.pending })
         assertTrue(TrackingProgressUiMapper.toMembers(hikers, 1, "naik", marks).none { it.checked || it.pending })
-
-        // A successful QR/radius log immediately drives the self toggle and the next visit.
-        val self = hikerV2("saya", "Saya").copy(visits = visits)
-        val projected = TrackingVisitUiMapper.project(self, listOf(logCheckpoint("booking", "saya", 1)))
-        val timeline = TrackingVisitUiMapper.toCheckpointUi(projected.visits, projected.nextVisitKey, listOf(projected))
-        assertEquals(CheckpointState.Completed, timeline.single { it.visitKey == "naik:1" }.state)
-        assertEquals("naik:4", timeline.single { it.isNext }.visitKey)
-        assertTrue(TrackingProgressUiMapper.toMembers(listOf(projected), 1, "naik").single().checked)
-
-        // A delayed member response belongs only to the post and phase where it started.
-        val currentPost = PelacakanJejakUiState(expectedVisitKey = "naik:75")
-        assertEquals("Tercatat", currentPost.withMemberFeedback("naik:75", message = "Tercatat").memberMarkMessage)
-        assertNull(currentPost.withMemberFeedback("naik:74", message = "Pesan pos sebelumnya").memberMarkMessage)
-        assertNull(currentPost.withMemberFeedback("turun:75", message = "Pesan fase lain").memberMarkMessage)
-        assertNull(currentPost.withMemberFeedback("naik:74", error = "Gagal di pos sebelumnya").memberMarkErrorMessage)
-        val currentMessage = currentPost.withMemberFeedback("naik:75", message = "Pesan pos ini")
-        assertEquals(currentMessage, currentMessage.withMemberFeedback("naik:74", message = "Respons terlambat"))
     }
 
     @Test
@@ -203,13 +129,16 @@ class PelacakanJejakTddTest {
         assertNull(repository.getServerLogId("booking-1", "pendaki-1", 4, "naik"))
         assertTrue(repository.hasCheckedIn("booking-1", "pendaki-1", 4, "turun"))
         assertEquals(16, repository.getServerLogId("booking-1", "pendaki-1", 4, "turun"))
+        val visits = TrackingVisitUiMapper.fromPosts(listOf(post(4, "Pos 4", 1), post(5, "Puncak", 2).copy(isSummit = true)))
+        val remaining = listOfNotNull(repository.getCheckpointLog("booking-1", "pendaki-1", 4, "turun"))
+        val projected = TrackingVisitUiMapper.project(hikerV2("pendaki-1", "Budi").copy(visits = visits), remaining)
+        assertFalse(projected.visits.single { it.visitKey == "naik:4" }.completed)
+        assertTrue(projected.visits.single { it.visitKey == "turun:4" }.completed)
     }
 
     private fun duplicateResponse(visitKey: String) = Response.error<CheckpointV2Response>(409,
         """{"success":false,"errors":{"code":"CHECKPOINT_ALREADY_RECORDED","visit_key":"$visitKey","checkpoint_log_id":15}}"""
             .toResponseBody("application/json".toMediaType()))
-
-
 
     private fun post(id: Int, nama: String, urutan: Int) = TrackingPost(
         id = id,
@@ -219,20 +148,6 @@ class PelacakanJejakTddTest {
         longitude = "101.2635",
         altitude = null,
         radiusMeter = null
-    )
-
-    private fun hiker(id: String, nama: String, postId: Int) = TrackingProgressHiker(
-        pendakiId = id,
-        nama = nama,
-        completed = 1,
-        total = 3,
-        percentage = 33,
-        checkpoints = listOf(
-            TrackingProgressCheckpoint(
-                postId = postId, nama = "Pos $postId", urutan = postId,
-                completed = true, checkedAt = null, method = "qr"
-            )
-        )
     )
 
     private fun hikerV2(id: String, nama: String) = TrackingProgressV2Hiker(

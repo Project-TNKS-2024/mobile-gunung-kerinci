@@ -115,8 +115,8 @@ private fun CallContactsSection(
     loading: Boolean,
     onOpenLink: (String) -> Unit
 ) {
-    // Hanya kontak pertama yang dipakai; kartu langsung menelepon saat diklik.
-    val telLink = contacts.firstOrNull()?.telLink
+    // Hanya kontak pertama yang dipakai untuk membuka layanan telepon.
+    val telLink = SosCallTarget.prepare(contacts)
 
     Column(
         modifier = Modifier

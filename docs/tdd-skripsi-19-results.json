@@ -77,5 +77,166 @@
     "test_count": 62,
     "retained_thesis_tdd": 19,
     "retained_other_tests": 0
+  },
+  "alignment_2026_11_05": {
+    "source": "LEMBAR PERSETUJUAN UNIT TESTING.docx",
+    "id_counts": {
+      "A": 7,
+      "B": 6,
+      "C": 6
+    },
+    "content_alignment": "C02 diselaraskan dengan penyiapan tujuan telepon; A07 memeriksa status setelah pembatalan",
+    "execution_status": "passed",
+    "historical_results_above": true,
+    "tests": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "classes": [
+      {
+        "class": "com.dicoding.gunungkerinci.PanicButtonTddTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "methods": [
+          "TDD-C04 - hanya kegagalan jaringan memutuskan penyimpanan SOS ke antrean",
+          "TDD-C02 - kontak petugas menyiapkan nomor tujuan dan kontak kosong tidak menghasilkan tujuan",
+          "TDD-C06 - antrean chat terikat sesi SOS dan dapat dihapus tanpa menyatakan terkirim",
+          "TDD-C01 - lokasi dan tingkat bahaya SOS harus valid",
+          "TDD-C03 - laporan memerlukan isian wajib sedangkan lampiran opsional harus sesuai",
+          "TDD-C05 - kegagalan sementara dicoba ulang dan penolakan permanen tidak dianggap terkirim"
+        ]
+      },
+      {
+        "class": "com.dicoding.gunungkerinci.PelacakanJejakTddTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "methods": [
+          "TDD-A01 - QR valid terbaca sedangkan format salah dan kosong ditolak",
+          "TDD-A05 - identitas kunjungan dan respons ulang harus sesuai sebelum dianggap terkirim",
+          "TDD-A03 - hasil radius dipetakan sebagai dasar konfirmasi GPS",
+          "TDD-A04 - itinerary dan progres membedakan naik turun tanpa menggandakan puncak",
+          "TDD-A06 - kehadiran server dan antrean lokal hanya berlaku pada pos dan fase yang sesuai",
+          "TDD-A07 - pembatalan menghapus kunjungan terpilih tanpa menghapus fase lain",
+          "TDD-A02 - koordinat valid diterima dan koordinat QR boleh tidak diisi"
+        ]
+      },
+      {
+        "class": "com.dicoding.gunungkerinci.PeringatanDiniTddTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "methods": [
+          "TDD-B04 - cache dipertahankan dan ditandai usang saat pembaruan gagal sementara",
+          "TDD-B06 - alarm baru dapat dihentikan tidak berulang dan dicabut bersama notifikasi",
+          "TDD-B01 - daftar kosong dan pencabutan membersihkan peringatan serta popup",
+          "TDD-B03 - popup yang ditutup tidak berulang dan dapat dibuka kembali",
+          "TDD-B05 - sesi atau pendakian tidak berlaku membersihkan peringatan dan menghentikan pemantauan",
+          "TDD-B02 - prioritas tingkat bahaya didahulukan lalu waktu terbaru"
+        ]
+      }
+    ],
+    "command": ":app:testDebugUnitTest --offline --tests com.dicoding.gunungkerinci.PelacakanJejakTddTest --tests com.dicoding.gunungkerinci.PeringatanDiniTddTest --tests com.dicoding.gunungkerinci.PanicButtonTddTest --console=plain"
+  },
+  "postinfo_removal_2026_11_05": {
+    "removed_files": [
+      "PostInformationTest.kt",
+      "PostInfoMigrationTest.kt"
+    ],
+    "removed_tests": 4,
+    "command": ":app:testDebugUnitTest --offline --console=plain",
+    "results": [
+      {
+        "class": "com.dicoding.gunungkerinci.PanicButtonTddTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "class": "com.dicoding.gunungkerinci.PelacakanJejakTddTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "class": "com.dicoding.gunungkerinci.PeringatanDiniTddTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "totals": {
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "scope": "Seluruh unit test debug; tidak mencakup androidTest"
+  },
+  "simplification_2026_11_05": {
+    "source": "LEMBAR PERSETUJUAN UNIT TESTING.docx",
+    "scope": "Satu metode per skenario; pemeriksaan di luar rancangan dihapus",
+    "command": ":app:testDebugUnitTest --offline --console=plain",
+    "results": [
+      {
+        "class": "com.dicoding.gunungkerinci.PanicButtonTddTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "methods": [
+          "TDD-C04 - hanya kegagalan jaringan memutuskan penyimpanan SOS ke antrean",
+          "TDD-C02 - kontak petugas menyiapkan nomor tujuan dan kontak kosong tidak menghasilkan tujuan",
+          "TDD-C06 - antrean chat terikat sesi SOS dan dapat dihapus tanpa menyatakan terkirim",
+          "TDD-C01 - lokasi dan tingkat bahaya SOS harus valid",
+          "TDD-C03 - laporan memerlukan isian wajib sedangkan lampiran opsional harus sesuai",
+          "TDD-C05 - kegagalan sementara dicoba ulang dan penolakan permanen tidak dianggap terkirim"
+        ]
+      },
+      {
+        "class": "com.dicoding.gunungkerinci.PelacakanJejakTddTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "methods": [
+          "TDD-A01 - QR valid terbaca sedangkan format salah dan kosong ditolak",
+          "TDD-A05 - identitas kunjungan dan respons ulang harus sesuai sebelum dianggap terkirim",
+          "TDD-A03 - hasil radius dipetakan sebagai dasar konfirmasi GPS",
+          "TDD-A04 - itinerary dan progres membedakan naik turun tanpa menggandakan puncak",
+          "TDD-A06 - kehadiran server dan antrean lokal hanya berlaku pada pos dan fase yang sesuai",
+          "TDD-A02 - koordinat dalam rentang diterima dan di luar rentang ditolak",
+          "TDD-A07 - pembatalan menghapus kunjungan terpilih tanpa menghapus fase lain"
+        ]
+      },
+      {
+        "class": "com.dicoding.gunungkerinci.PeringatanDiniTddTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "methods": [
+          "TDD-B04 - cache dipertahankan dan ditandai usang saat pembaruan gagal sementara",
+          "TDD-B06 - alarm baru dapat dihentikan tidak berulang dan dicabut bersama notifikasi",
+          "TDD-B01 - daftar kosong dan pencabutan membersihkan peringatan serta popup",
+          "TDD-B03 - popup yang ditutup tidak berulang dan dapat dibuka kembali",
+          "TDD-B05 - sesi atau pendakian tidak berlaku membersihkan peringatan dan menghentikan pemantauan",
+          "TDD-B02 - prioritas tingkat bahaya didahulukan lalu waktu terbaru"
+        ]
+      }
+    ],
+    "totals": {
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
   }
 }
