@@ -65,7 +65,7 @@ object TiketStatus {
 
     /** Nama ketua/pemesan: pendaki pertama, fallback "-". */
     fun ketuaName(item: MyTiketItem): String {
-        val bio = item.pendakis?.firstOrNull()?.biodata
+        val bio = item.pendakis?.firstOrNull { it.id == item.ketuaPendakiId }?.biodata
         return listOf(bio?.firstName, bio?.lastName)
             .filterNotNull()
             .joinToString(" ")

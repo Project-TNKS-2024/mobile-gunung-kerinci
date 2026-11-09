@@ -78,7 +78,7 @@ internal class ActiveHikeRepository(
                 gateName = booking.gateMasuk.nama,
                 statusBooking = booking.statusBooking ?: 0,
                 pendakiIds = booking.pendakis.orEmpty().map { it.id },
-                ketuaUserId = booking.idUser,
+                ketuaUserId = booking.ketuaUserId,
                 tanggalMasuk = booking.tanggalMasuk,
                 tanggalKeluar = booking.tanggalKeluar
             )

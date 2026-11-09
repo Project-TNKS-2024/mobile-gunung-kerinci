@@ -22,6 +22,8 @@ data class MyTiketItem(
     @SerializedName("gate_masuk") val gateMasuk: MyTiketGate? = null,
     @SerializedName("gate_keluar") val gateKeluar: MyTiketGate? = null,
     @SerializedName("pendakis") val pendakis: List<MyTiketPendaki>? = null,
+    @SerializedName("ketua_pendaki_id") val ketuaPendakiId: String? = null,
+    @SerializedName("ketua_user_id") val ketuaUserId: Int? = null,
     @SerializedName("overstay") val overstay: OverstaySummary? = null,
     @SerializedName("unique_code") val uniqueCode: String? = null,
     @SerializedName("cancelled_at") val cancelledAt: String? = null,

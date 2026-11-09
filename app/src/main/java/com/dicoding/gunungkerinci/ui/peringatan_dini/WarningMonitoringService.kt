@@ -39,6 +39,8 @@ class WarningMonitoringService : Service() {
     override fun onCreate() {
         super.onCreate()
         WarningNotifications.createChannels(this)
+        // Fulfil startForegroundService before initialization or any early exit.
+        promote(ringing = false)
         audio = WarningAlarmAudio(this)
         receipts = WarningReceiptStore(this)
         scope.launch {
@@ -51,6 +53,8 @@ class WarningMonitoringService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Each new foreground start must also be acknowledged when already running.
+        promote(WarningMonitoring.ringing.value)
         if (intent?.action == STOP_MONITORING) {
             WarningMonitoring.disable(this)
             stopSelf()
@@ -69,7 +73,6 @@ class WarningMonitoringService : Service() {
         }
         sessionToken = token
         if (intent?.action == STOP_ALARM) stopAlarm(keepNotification = true)
-        promote(WarningMonitoring.ringing.value)
         WarningMonitoring.setRunning(true)
         if (polling?.isActive != true) polling = scope.launch { poll(token) }
         return START_STICKY

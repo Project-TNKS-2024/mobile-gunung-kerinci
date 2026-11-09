@@ -444,6 +444,7 @@ class TiketDataPendakiActivity : AppCompatActivity() {
         val request = FinalisasiFormulirRequest(
             bookingId = bookingId,
             action = "next",
+            ketuaPendakiId = ketuaPendakiId,
             barangWajib = true,
             formulir = formulir,
             barangBawaan = barangBawaan

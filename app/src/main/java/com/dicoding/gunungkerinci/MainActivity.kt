@@ -56,7 +56,7 @@ class MainActivity : AppCompatActivity() {
     private var pendingSosSeverity: String? = null
     private val reportPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) findReportLocation()
-        else disasterReportViewModel.locationUnavailable("Izin lokasi presisi diperlukan. Aktifkan melalui pengaturan izin aplikasi, lalu tekan Ambil lokasi.")
+        else disasterReportViewModel.locationUnavailable("Izin lokasi diperlukan untuk menyimpan laporan. Aktifkan melalui pengaturan izin aplikasi, lalu coba simpan kembali.")
     }
     private val warningPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startWarningMonitoring() else Toast.makeText(
@@ -347,7 +347,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun findReportLocation() {
         if (!LokasiProvider.gpsAktif(this)) {
-            disasterReportViewModel.locationUnavailable("GPS belum aktif. Nyalakan GPS, lalu tekan Ambil lokasi.")
+            disasterReportViewModel.locationUnavailable("GPS belum aktif. Nyalakan GPS, lalu coba simpan laporan kembali.")
             return
         }
         disasterReportViewModel.findLocation {

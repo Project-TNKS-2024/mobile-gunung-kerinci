@@ -72,9 +72,10 @@ internal fun PeringatanDiniOverlay(
                 title = { Text("Peringatan Dini") },
                 text = {
                     when {
-                        uiState.isLoadingWarnings -> ProcessIndicator("Memeriksa peringatan…")
+                        // Keep the last result visible during background polling.
                         uiState.errorMessage != null -> Text(uiState.errorMessage)
                         uiState.hasLoadedWarnings -> Text("Tidak ada peringatan aktif.")
+                        uiState.isLoadingWarnings -> ProcessIndicator("Memeriksa peringatan…")
                         else -> Text("Peringatan belum diperiksa.")
                     }
                 },
@@ -85,7 +86,6 @@ internal fun PeringatanDiniOverlay(
                 warning = warning,
                 isUpdatingLocation = uiState.isUpdatingLocation,
                 isSendingLocation = uiState.isSendingLocation,
-                isLoadingWarnings = uiState.isLoadingWarnings,
                 lastLocationUpdate = uiState.lastLocationUpdate,
                 locationUpdateMessage = uiState.locationUpdateMessage,
                 lastUpdatedAt = uiState.lastUpdatedAt,
@@ -137,7 +137,6 @@ private fun PeringatanDiniDialog(
     warning: PeringatanDini,
     isUpdatingLocation: Boolean,
     isSendingLocation: Boolean,
-    isLoadingWarnings: Boolean,
     lastLocationUpdate: String?,
     locationUpdateMessage: String?,
     lastUpdatedAt: String?,
@@ -225,7 +224,6 @@ private fun PeringatanDiniDialog(
                         lineHeight = 20.sp
                     )
 
-                    if (isLoadingWarnings) ProcessIndicator("Memperbarui…")
                     if (lastUpdatedAt != null) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(

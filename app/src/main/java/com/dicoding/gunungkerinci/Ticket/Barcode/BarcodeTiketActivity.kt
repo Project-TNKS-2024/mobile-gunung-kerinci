@@ -127,7 +127,7 @@ class BarcodeTiketActivity : AppCompatActivity() {
         }
 
         // ---- TIM ----
-        val ketua = data.pendakis?.firstOrNull()?.biodata
+        val ketua = data.pendakis?.firstOrNull { it.id == data.ketuaPendakiId }?.biodata
         val namaKetua = listOf(ketua?.firstName, ketua?.lastName)
             .filterNotNull().joinToString(" ").trim().ifBlank { "-" }
 

@@ -24,7 +24,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.dicoding.gunungkerinci.ui.components.ProcessIndicator
 import androidx.compose.runtime.Composable
@@ -39,7 +38,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -70,13 +68,6 @@ internal fun DisasterReportSheet(
     var lampiranSize by remember { mutableStateOf(0L) }
     val saved = uiState.savedReportId != null
     val editable = !uiState.isSending && !saved
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(uiState.location) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(1_000)
-        }
-    }
     LaunchedEffect(Unit) { onRequestLocation() }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -108,26 +99,9 @@ internal fun DisasterReportSheet(
             FormField("Lokasi", "Deskripsikan lokasi dengan rinci", lokasi, minLines = 3, enabled = editable) { lokasi = it }
             Spacer(Modifier.height(8.dp))
 
-            Text("Koordinat lokasi Anda", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            Text("GPS dapat bekerja tanpa internet. Pastikan Anda berada di lokasi kejadian.", fontSize = 13.sp)
-            val location = uiState.location
-            when {
-                uiState.isLocating -> ProcessIndicator("Mencari lokasi GPS…")
-                location != null -> {
-                    Text(String.format(Locale.US, "Lat: %.6f\nLon: %.6f", location.latitude, location.longitude), fontSize = 14.sp)
-                    val seconds = ((now - location.time) / 1000).coerceAtLeast(0)
-                    Text("Diambil $seconds detik lalu" + if (location.hasAccuracy()) " · Akurasi ±${location.accuracy.toInt()} m" else " · Akurasi tidak tersedia", fontSize = 12.sp)
-                    if (!saved && seconds > 300) Text("Lokasi sudah terlalu lama. Ambil lokasi kembali.", color = ErrorRed, fontSize = 13.sp)
-                }
-                else -> Text(uiState.locationError ?: "Lokasi belum tersedia.", color = ErrorRed, fontSize = 13.sp)
-            }
-            TextButton(onClick = onRequestLocation, enabled = editable && !uiState.isLocating) {
-                Text("Ambil lokasi")
-            }
-            Spacer(Modifier.height(8.dp))
             LampiranField(name = lampiranName, onPick = { if (editable) picker.launch("image/*") })
 
-            val tampilError = error ?: uiState.errorMessage
+            val tampilError = error ?: uiState.errorMessage ?: uiState.locationError
             val savedReport = uiState.localReports.firstOrNull { it.id == uiState.savedReportId }
             val tampilSukses = when (savedReport?.syncStatus) {
                 "SENT" -> "Laporan bencana sudah terkirim."
@@ -154,9 +128,14 @@ internal fun DisasterReportSheet(
                         return@Button
                     }
                     error = null
+                    val location = uiState.location
+                    if (location == null || !com.dicoding.gunungkerinci.util.LokasiProvider.layak(location.time)) {
+                        onRequestLocation()
+                        return@Button
+                    }
                     onSubmit(potensi, deskripsi, lokasi, lampiranUri, lampiranMime)
                 },
-                enabled = editable && !uiState.isLocating && uiState.location != null,
+                enabled = editable && !uiState.isLocating,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -165,7 +144,6 @@ internal fun DisasterReportSheet(
             ) {
                 if (uiState.isSending) ProcessIndicator("Menyimpan laporan…") else Text(if (saved) "Laporan tersimpan" else "Simpan dan kirim", fontSize = 16.sp, color = Color.White)
             }
-            Text("Laporan disimpan di HP terlebih dahulu, lalu dikirim otomatis saat internet tersedia.", fontSize = 12.sp)
             if (uiState.localReports.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
                 Text("Status laporan dari HP ini", fontWeight = FontWeight.SemiBold)

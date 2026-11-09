@@ -51,11 +51,11 @@ internal class DisasterReportViewModel(private val repository: DisasterReportRep
             try {
                 val location = find()
                 _uiState.update { it.copy(isLocating = false, location = location,
-                    locationError = if (location == null) "Lokasi belum ditemukan. Coba di area terbuka, lalu tekan Ambil lokasi." else null) }
+                    locationError = if (location == null) "Lokasi belum ditemukan. Coba di area terbuka, lalu simpan laporan kembali." else null) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                locationUnavailable("Lokasi belum dapat diambil. Periksa izin lokasi dan GPS, lalu coba lagi.")
+                locationUnavailable("Lokasi belum dapat diambil. Periksa izin lokasi dan GPS, lalu coba simpan kembali.")
             }
         }
     }
@@ -76,7 +76,7 @@ internal class DisasterReportViewModel(private val repository: DisasterReportRep
         val location = state.location
         val ageMs = location?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1_000_000 }
         if (location == null || ageMs == null || ageMs !in 0..LokasiProvider.UMUR_MAKS_MS || !LokasiProvider.layak(location.time)) {
-            locationUnavailable("Lokasi belum tersedia atau sudah terlalu lama. Tekan Ambil lokasi sebelum menyimpan laporan.")
+            locationUnavailable("Lokasi belum tersedia atau sudah terlalu lama. Coba simpan laporan kembali.")
             return
         }
         _uiState.update { it.copy(isSending = true, isPreparingAttachment = attachmentUri != null, errorMessage = null, successMessage = null) }

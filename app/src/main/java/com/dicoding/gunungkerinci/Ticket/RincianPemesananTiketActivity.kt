@@ -207,6 +207,7 @@ class RincianPemesananTiketActivity : AppCompatActivity() {
         // KETUA & ANGGOTA PENDAKI
         // =========================
 
+        ketuaPendakiId = data.ketuaPendakiId.orEmpty()
         if (data.pendakis.isNotEmpty()) {
 
             // =========================

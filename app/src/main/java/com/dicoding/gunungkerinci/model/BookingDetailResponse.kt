@@ -24,6 +24,8 @@ data class BookingDetailData(
     @SerializedName("data_struk") val dataStruk: String?,
     val gktiket: BookingDetailJenisTiket?,
     val pendakis: List<BookingDetailPendaki>,
+    @SerializedName("ketua_pendaki_id") val ketuaPendakiId: String? = null,
+    @SerializedName("ketua_user_id") val ketuaUserId: Int? = null,
     val destinasi: BookingDestination,
     val pembayaran: List<PembayaranData>?
 

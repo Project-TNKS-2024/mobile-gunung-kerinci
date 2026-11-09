@@ -15,6 +15,7 @@ data class TiketResponse(
 )
 
 data class TiketData(
+    @SerializedName("ketua_pendaki_id") val ketuaPendakiId: String? = null,
     @SerializedName("id") val id: String,
     @SerializedName("unique_code") val uniqueCode: String? = null,
     @SerializedName("tanggal_masuk") val tanggalMasuk: String? = null,
