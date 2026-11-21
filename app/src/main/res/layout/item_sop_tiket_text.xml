@@ -11,11 +11,12 @@
         android:text="1. Isi SOP"
         android:fontFamily="@font/plus_jakarta_sans"
         android:textSize="14sp"
+        android:lineSpacingExtra="2dp"
         android:justificationMode="inter_word"
         android:textColor="@color/black2"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        android:layout_marginTop="7dp"/>
+        android:layout_marginTop="7dp" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

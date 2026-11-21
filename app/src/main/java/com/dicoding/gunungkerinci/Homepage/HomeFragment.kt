@@ -30,7 +30,6 @@ class HomeFragment : Fragment() {
 
     private lateinit var binding: FragmentHomeBinding
 
-
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
@@ -39,11 +38,52 @@ class HomeFragment : Fragment() {
 
         setupMenu()
 
+        getNamaPengguna()
+
         getDestinasi()
 
         getTiketAktif()
 
         return binding.root
+    }
+
+    override fun onResume() {
+        super.onResume()
+        getNamaPengguna()
+    }
+
+    private fun getNamaPengguna() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val response = ApiConfig
+                    .getApiService(requireContext())
+                    .getProfile(
+                        "Bearer " + (
+                                requireContext()
+                                    .getSharedPreferences("auth", 0)
+                                    .getString("token", null) ?: return@launch
+                                )
+                    )
+
+                if (response.isSuccessful) {
+                    val namaDepan = response.body()
+                        ?.data
+                        ?.first_name
+                        ?.trim()
+                        .orEmpty()
+
+                    binding.User.text = namaDepan.ifBlank {
+                        "Pengguna"
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(
+                    "HOME_PROFILE",
+                    "Gagal mengambil nama pengguna",
+                    e
+                )
+            }
+        }
     }
 
     private fun getDestinasi() {

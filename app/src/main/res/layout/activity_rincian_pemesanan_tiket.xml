@@ -316,7 +316,7 @@
                             android:text=":"
                             android:textColor="@color/black2"
                             android:textSize="16sp"
-                            android:layout_marginStart="13dp"
+                            android:layout_marginStart="8dp"
                             android:fontFamily="@font/plus_jakarta_sans_semibold"
                             app:layout_constraintTop_toTopOf="@id/textPendaki"
                             app:layout_constraintStart_toEndOf="@id/textPendaki"/>
@@ -428,6 +428,7 @@
 
                     <!-- Bagian WNI -->
                     <LinearLayout
+                        android:id="@+id/layoutHargaWNI"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
@@ -500,6 +501,7 @@
                     </LinearLayout>
 
                     <LinearLayout
+                        android:id="@+id/layoutRincianHargaWNI"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
@@ -645,6 +647,7 @@
 
                     <!-- Bagian WNA -->
                     <LinearLayout
+                        android:id="@+id/layoutHargaWNA"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
@@ -705,6 +708,7 @@
                     </LinearLayout>
 
                     <LinearLayout
+                        android:id="@+id/layoutRincianHargaWNA"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
@@ -929,7 +933,7 @@
                     android:id="@+id/lineTengahVer"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    app:layout_constraintGuide_end="206dp"
+                    app:layout_constraintGuide_end="197dp"
                     android:orientation="vertical"/>
 
                 <LinearLayout

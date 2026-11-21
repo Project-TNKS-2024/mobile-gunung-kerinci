@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.util.Log
+import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
@@ -246,6 +247,27 @@ class RincianPemesananTiketActivity : AppCompatActivity() {
                         it.biodata.dataNegara?.code != "ID"
             }
 
+            // Tampilkan rincian harga sesuai kewarganegaraan pendaki
+            binding.layoutHargaWNI.visibility =
+                if (totalWNI > 0) {
+                    android.view.View.VISIBLE
+                } else {
+                    android.view.View.GONE
+                }
+
+            binding.layoutRincianHargaWNI.visibility =
+                if (totalWNI > 0) View.VISIBLE else View.GONE
+
+            binding.layoutHargaWNA.visibility =
+                if (totalWNA > 0) {
+                    android.view.View.VISIBLE
+                } else {
+                    android.view.View.GONE
+                }
+
+            binding.layoutRincianHargaWNA.visibility =
+                if (totalWNA > 0) View.VISIBLE else View.GONE
+
             binding.ttlWNI.text =
                 "$totalWNI Pendaki"
 
@@ -404,107 +426,64 @@ class RincianPemesananTiketActivity : AppCompatActivity() {
             "${if (data.total_hari > 0) data.total_hari - 1 else 0} Malam"
     }
 
-    private fun tampilkanAnggota(data: BookingDetailData) {
 
+    private fun tampilkanAnggota(data: BookingDetailData) {
         val anggota = data.pendakis.filter {
             it.id != ketuaPendakiId
         }
 
         binding.lytListPendaki.removeAllViews()
 
-
-        // =========================
-        // TIDAK ADA ANGGOTA
-        // =========================
-
         if (anggota.isEmpty()) {
-            binding.tvLihatDetail.visibility =
-                android.view.View.GONE
-
+            binding.tvLihatDetail.visibility = View.GONE
             return
         }
 
-
-        // =========================
-        // TAMPILKAN MAKSIMAL 2 NAMA
-        // =========================
-
-        val jumlahDitampilkan =
-            minOf(anggota.size, 2)
+        val jumlahDitampilkan = minOf(anggota.size, 2)
 
         for (i in 0 until jumlahDitampilkan) {
-
             val pendaki = anggota[i]
 
-            val namaPendaki =
-                listOfNotNull(
-                    pendaki.biodata.first_name,
-                    pendaki.biodata.last_name
-                ).joinToString(" ")
+            val namaPendaki = listOfNotNull(
+                pendaki.biodata.first_name,
+                pendaki.biodata.last_name
+            ).joinToString(" ").trim()
 
-            val textView =
-                TextView(this)
-
-            textView.text =
-                if (namaPendaki.isNotBlank()) {
-                    namaPendaki
-                } else {
-                    "-"
-                }
-
-            textView.textSize = 16f
-
-            textView.setTextColor(
-                androidx.core.content.ContextCompat.getColor(
-                    this,
-                    R.color.abutua
+            val textView = TextView(this).apply {
+                text = "•  ${namaPendaki.ifBlank { "-" }}"
+                textSize = 16f
+                setTextColor(
+                    androidx.core.content.ContextCompat.getColor(
+                        this@RincianPemesananTiketActivity,
+                        R.color.abutua
+                    )
                 )
-            )
+                typeface = androidx.core.content.res.ResourcesCompat
+                    .getFont(
+                        this@RincianPemesananTiketActivity,
+                        R.font.plus_jakarta_sans_medium
+                    )
+                includeFontPadding = false
+                setPadding(0, 0, 0, 5)
+            }
 
-            binding.lytListPendaki.addView(
-                textView
-            )
+            binding.lytListPendaki.addView(textView)
         }
 
+        // Jika anggota lebih dari dua, tampilkan titik-titik.
+        binding.tvLihatDetail.visibility = View.VISIBLE
 
-        // =========================
-        // JIKA ANGGOTA LEBIH DARI 2
-        // =========================
-
-        if (anggota.size > 2) {
-
-            val textView =
-                TextView(this)
-
-            textView.text =
-                "..."
-
-            textView.textSize = 16f
-
-            textView.setTextColor(
-                androidx.core.content.ContextCompat.getColor(
-                    this,
-                    R.color.abutua
-                )
-            )
-
-            binding.lytListPendaki.addView(
-                textView
-            )
+        binding.tvLihatDetail.text = if (anggota.size > 2) {
+            "•  ... Lihat Detail"
+        } else {
+            "Lihat Detail"
         }
-
-
-        // =========================
-        // LIHAT DETAIL
-        // =========================
-
-        binding.tvLihatDetail.visibility =
-            android.view.View.VISIBLE
 
         binding.tvLihatDetail.setOnClickListener {
             bukaDetailPendaki()
         }
     }
+
 
     private fun bukaDetailPendaki() {
 

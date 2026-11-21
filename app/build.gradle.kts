@@ -95,6 +95,9 @@ dependencies {
     implementation("androidx.camera:camera-core:1.5.2")
     implementation("androidx.browser:browser:1.9.0")
 
+    //referesh
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")

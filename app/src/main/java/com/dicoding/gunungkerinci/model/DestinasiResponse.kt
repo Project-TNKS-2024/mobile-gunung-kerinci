@@ -40,5 +40,6 @@ data class Gate(
     val lokasi: String,
     val lokasi_maps: String?,
     val detail: String?,
-    val qris: String
+    val qris: String,
+    val pendaki_saat_ini: Int = 0
 )

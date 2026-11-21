@@ -59,6 +59,14 @@ class TiketSOPAdapter (
                         listener.onDownloadClicked()
                     }
 
+                    h.binding.image.setOnClickListener {
+                        listener.onDownloadClicked()
+                    }
+
+                    h.binding.cardUnduh.setOnClickListener {
+                        listener.onDownloadClicked()
+                    }
+
                     h.binding.buttonBack.setOnClickListener {
                         // Back ditangani Activity agar lebih aman
                         (h.itemView.context as? androidx.activity.ComponentActivity)
@@ -69,10 +77,13 @@ class TiketSOPAdapter (
                 is TiketSOPItem.Html -> {
                     val h = holder as HtmlHolder
 
-                    h.binding.tvHtml.text =
-                        HtmlCompat.fromHtml(
+                    h.binding.tvHtml.apply {
+                        text = HtmlCompat.fromHtml(
                             item.html,
-                            HtmlCompat.FROM_HTML_MODE_LEGACY)
+                            HtmlCompat.FROM_HTML_MODE_LEGACY
+                        )
+                        setLineSpacing(2f, 1f)
+                    }
                 }
 
                 is TiketSOPItem.Footer -> {

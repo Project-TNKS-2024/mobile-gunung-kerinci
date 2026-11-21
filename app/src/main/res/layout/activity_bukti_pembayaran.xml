@@ -122,8 +122,8 @@
                     <!-- TANGGAL-->
                     <TextView
                         android:id="@+id/tvTanggal"
-                        android:text="-"
-                        android:textSize="14sp"
+                        android:text="30/12/2026"
+                        android:textSize="13sp"
                         android:fontFamily="@font/plus_jakarta_sans_semibold"
                         android:textColor="@color/black2"
                         android:layout_weight="1"
@@ -135,7 +135,7 @@
                     <TextView
                         android:id="@+id/tvStatus"
                         android:text="Menunggu"
-                        android:textSize="14sp"
+                        android:textSize="13sp"
                         android:fontFamily="@font/plus_jakarta_sans_semibold"
                         android:textColor="@color/black2"
                         android:layout_weight="1"
@@ -145,13 +145,14 @@
                         android:paddingStart="10dp"
                         android:paddingEnd="10dp"
                         android:background="@drawable/bg_status_menunggu"
-                        android:layout_margin="5dp"/>
+                        android:layout_marginStart="5dp"
+                        android:layout_marginEnd="5dp"/>
 
                     <!-- TANGGAL-->
                     <TextView
                         android:id="@+id/tvKet"
                         android:text="-"
-                        android:textSize="14sp"
+                        android:textSize="13sp"
                         android:fontFamily="@font/plus_jakarta_sans_semibold"
                         android:textColor="@color/black2"
                         android:layout_weight="1"
@@ -162,9 +163,9 @@
                     <!-- TANGGAL-->
                     <ImageView
                         android:id="@+id/btnLihatBukti"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:src="@drawable/ic_eye"
+                        android:layout_width="30dp"
+                        android:layout_height="27dp"
+                        android:src="@drawable/eye"
                         android:layout_weight="1"
                         android:paddingTop="4dp"
                         android:paddingBottom="5dp"

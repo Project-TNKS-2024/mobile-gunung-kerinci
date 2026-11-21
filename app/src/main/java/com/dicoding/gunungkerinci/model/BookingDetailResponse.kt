@@ -24,8 +24,9 @@ data class BookingDetailData(
     val pendakis: List<BookingDetailPendaki>,
     val destinasi: BookingDestination,
     val pembayaran: List<PembayaranData>?,
-    val unique_code: String? = null
-
+    val unique_code: String? = null,
+    val total_pendaki_wni: Int = 0,
+    val total_pendaki_wna: Int = 0
 )
 
 data class BookingDetailPendaki(
@@ -113,5 +114,8 @@ data class PembayaranData(
     val payment_method: String?,
     val bukti_pembayaran: String?,
     val deadline: String?,
-    val keterangan: String?
+    val keterangan: String?,
+    val original_filename: String? = null,
+    val created_at: String? = null,
+    val updated_at: String? = null
 )

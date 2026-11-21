@@ -31,66 +31,57 @@ import java.io.File
 class PembayaranActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityPembayaranBinding
+
     private var selectedFileUri: Uri? = null
 
     private var bookingId = ""
 
+    private val placeholderFile = "Ukuran gambar maks 1 MB"
+
+    // Launcher File Manager
     // Launcher File Manager
     private val filePickerLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
 
-        if (uri != null) {
+        // Jika pengguna membatalkan pemilihan,
+        // pertahankan file yang sebelumnya sudah dipilih.
+        if (uri == null) {
+            return@registerForActivityResult
+        }
 
-            val fileSize = getFileSize(uri)
+        val fileName = getFileName(uri) ?: "File dipilih"
+        val fileSize = getFileSize(uri)
 
-            // ==========================================
-            // CEK UKURAN FILE
-            // ==========================================
-
-            if (fileSize != null && fileSize > 1024 * 1024) {
-
-                Toast.makeText(
-                    this,
-                    "Ukuran file maksimal 1 MB",
-                    Toast.LENGTH_SHORT
-                ).show()
-
-                // Jangan simpan file yang terlalu besar
-                selectedFileUri = null
-
-                // Kembalikan tampilan input
-                binding.txtFileName.text =
-                    "Ukuran gambar maks 1 MB"
-
-                binding.txtFileName.visibility =
-                    View.VISIBLE
-
-                return@registerForActivityResult
-            }
-
-            // ==========================================
-            // FILE LOLOS VALIDASI
-            // ==========================================
-
-            selectedFileUri = uri
-
-            val fileName =
-                getFileName(uri)
-                    ?: "File dipilih"
+        // Validasi ukuran maksimal 1 MB.
+        if (fileSize != null && fileSize > 1024L * 1024L) {
 
             Toast.makeText(
                 this,
-                "File berhasil dipilih!",
+                "Ukuran file maksimal 1 MB",
                 Toast.LENGTH_SHORT
             ).show()
 
-            binding.txtFileName.text =
-                fileName
-
-            binding.txtFileName.visibility =
-                View.VISIBLE
+            return@registerForActivityResult
         }
+
+        // Setiap file valid yang dipilih menjadi pilihan terbaru.
+        // Tidak membandingkan nama dengan file lama di server.
+        selectedFileUri = uri
+
+        binding.txtFileName.text = fileName
+        binding.txtFileName.visibility = View.VISIBLE
+
+        Log.d(
+            "PAYMENT_FILE",
+            "File baru dipilih: $fileName"
+        )
+
+        Toast.makeText(
+            this,
+            "File berhasil dipilih!",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -111,6 +102,13 @@ class PembayaranActivity : AppCompatActivity() {
             finish()
             return
         }
+
+        // Kondisi awal input bukti pembayaran.
+// Berlaku untuk booking baru maupun booking lama.
+        selectedFileUri = null
+
+        binding.txtFileName.text = placeholderFile
+        binding.txtFileName.visibility = View.VISIBLE
 
         ambilDataPayment()
 
@@ -278,6 +276,13 @@ class PembayaranActivity : AppCompatActivity() {
                     ).show()
 
                     return@launch
+                }
+
+                // Data bukti lama tetap berada di server.
+                // Jangan tampilkan nama file lama sebagai pilihan lokal.
+                if (selectedFileUri == null) {
+                    binding.txtFileName.text = placeholderFile
+                    binding.txtFileName.visibility = View.VISIBLE
                 }
 
                 Log.d(
@@ -535,6 +540,7 @@ class PembayaranActivity : AppCompatActivity() {
                 // 3. Cek ukuran file
                 // ==========================================
 
+                val fileSizeBytes = file.length()
                 val fileSizeKb =
                     file.length() / 1024
 
@@ -548,11 +554,11 @@ class PembayaranActivity : AppCompatActivity() {
                     "Ukuran file: ${fileSizeKb} KB"
                 )
 
-                if (fileSizeKb > 1024) {
+                if (fileSizeBytes > 1024L * 1024L) {
 
                     Toast.makeText(
                         this@PembayaranActivity,
-                        "Ukuran file maksimal 2 MB",
+                        "Ukuran file maksimal 1 MB",
                         Toast.LENGTH_SHORT
                     ).show()
 
@@ -560,7 +566,6 @@ class PembayaranActivity : AppCompatActivity() {
 
                     return@launch
                 }
-
                 // ==========================================
                 // 4. Cek tipe file
                 // ==========================================

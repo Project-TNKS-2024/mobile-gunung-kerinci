@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 object ApiConfig {
 
     //private const val BASE_URL = "https://eticket-tnks.fst.unja.ac.id/"
-    private const val BASE_URL = "http://192.168.53.51:8000/"
+    private const val BASE_URL = "http://192.168.100.55:8000/"
 
     fun getInvoiceUrl(bookingId: String): String {
         return "${BASE_URL}mobile/booking/$bookingId/struk"
@@ -20,26 +20,51 @@ object ApiConfig {
     fun getApiService(context: Context): ApiService {
         val logging = HttpLoggingInterceptor()
         logging.level = HttpLoggingInterceptor.Level.BODY
+        logging.redactHeader("Authorization")
 
         val client = OkHttpClient.Builder()
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
+
             .addInterceptor { chain ->
                 val originalRequest = chain.request()
                 val token = UserPreference(context).getToken()
 
-                // Skip if request already has Authorization header or token is empty
-                val request = if (!token.isNullOrEmpty() && originalRequest.header("Authorization") == null) {
-                    originalRequest.newBuilder()
-                        .addHeader("Authorization", "Bearer $token")
-                        .build()
-                } else {
-                    originalRequest
+                // Daftar endpoint publik yang tidak membutuhkan Bearer Token
+                val publicEndpoints = setOf(
+                    "/api/register",
+                    "/api/login",
+                    "/api/forgot-password",
+                    "/api/reset-password",
+                    "/api/auth/google/redirect"
+                )
+
+                val requestPath = originalRequest.url.encodedPath
+                val isPublicEndpoint = requestPath in publicEndpoints
+
+                val request = when {
+                    // Endpoint publik tidak perlu membawa token lama
+                    isPublicEndpoint -> {
+                        originalRequest.newBuilder()
+                            .removeHeader("Authorization")
+                            .build()
+                    }
+
+                    // Endpoint privat menggunakan token jika tersedia
+                    !token.isNullOrEmpty() &&
+                            originalRequest.header("Authorization") == null -> {
+                        originalRequest.newBuilder()
+                            .addHeader("Authorization", "Bearer $token")
+                            .build()
+                    }
+
+                    else -> originalRequest
                 }
 
                 chain.proceed(request)
             }
+
             .addInterceptor(logging)
             .build()
 

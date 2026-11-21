@@ -23,6 +23,8 @@ class TiketFragment : Fragment() {
     private val listTiket = mutableListOf<BookingDetailData>()
     private lateinit var tiketAdapter: TiketAdapter
 
+    private var semuaBooking: List<BookingDetailData> = emptyList()
+
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -72,6 +74,33 @@ class TiketFragment : Fragment() {
             val intent = Intent(activity, PilihTiketActivity::class.java)
             startActivity(intent)
         }
+
+        binding.floatingButton.setOnClickListener {
+            val intent = Intent(
+                requireContext(),
+                PilihTiketActivity::class.java
+            )
+            startActivity(intent)
+        }
+    }
+
+    private fun perbaruiFloatingButton() {
+        val adaTiket = semuaBooking.any { booking ->
+            val statusPembayaran = booking.pembayaran
+                ?.lastOrNull()
+                ?.status
+                ?.lowercase()
+                .orEmpty()
+
+            statusPembayaran in listOf(
+                "pending",
+                "failed",
+                "success"
+            )
+        }
+
+        binding.floatingButton.visibility =
+            if (adaTiket) View.VISIBLE else View.GONE
     }
 
     private fun getMyTiket() {
@@ -163,8 +192,10 @@ class TiketFragment : Fragment() {
 
                     if (body?.success == true) {
 
-                        val semuaBooking = body.data ?: emptyList()
+                        semuaBooking = body.data ?: emptyList()
 
+                        // Periksa semua booking, bukan hanya tab yang aktif
+                        perbaruiFloatingButton()
                         Log.d(
                             "MY_TIKET_FRAGMENT",
                             "Total booking: ${semuaBooking.size}"
@@ -200,9 +231,11 @@ class TiketFragment : Fragment() {
                         if (listTiket.isEmpty()) {
                             binding.rvLaporan.visibility = View.GONE
                             binding.layoutBelumAda.visibility = View.VISIBLE
+                            binding.buttonPesanTiket.visibility = View.VISIBLE
                         } else {
                             binding.rvLaporan.visibility = View.VISIBLE
                             binding.layoutBelumAda.visibility = View.GONE
+                            binding.buttonPesanTiket.visibility = View.GONE
                         }
 
                     } else {

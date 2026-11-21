@@ -45,8 +45,6 @@ class BuktiPembayaranActivity : AppCompatActivity() {
             return
         }
 
-        ambilStatusPembayaran()
-
         setupButtonLihatTiket()
         ambilStatusPembayaran()
 
@@ -275,14 +273,17 @@ class BuktiPembayaranActivity : AppCompatActivity() {
 
                 binding.btnLihatTiket.visibility =
                     View.GONE
+
+                binding.btnBeranda.visibility =
+                    View.VISIBLE
             }
 
             "success" -> {
                 binding.tvStatus.text =
                     "Disetujui"
 
-                binding.tvStatus.setBackgroundColor(
-                    Color.parseColor("#4CB050")
+                binding.tvStatus.setBackgroundResource(
+                    R.drawable.bg_status_disetujui
                 )
 
                 binding.tvStatus.setTextColor(
@@ -295,6 +296,9 @@ class BuktiPembayaranActivity : AppCompatActivity() {
                 binding.btnLihatTiket.visibility =
                     View.VISIBLE
 
+                binding.btnBeranda.visibility =
+                    View.GONE
+
                 Toast.makeText(
                     this,
                     "Pembayaran berhasil diverifikasi",
@@ -306,8 +310,8 @@ class BuktiPembayaranActivity : AppCompatActivity() {
                 binding.tvStatus.text =
                     "Dibatalkan"
 
-                binding.tvStatus.setBackgroundColor(
-                    Color.parseColor("#E53935")
+                binding.tvStatus.setBackgroundResource(
+                    R.drawable.bg_status_dibatalkan
                 )
 
                 binding.tvStatus.setTextColor(
@@ -342,180 +346,99 @@ class BuktiPembayaranActivity : AppCompatActivity() {
         booking: BookingDetailData,
         status: String?
     ) {
+        val pembayaranTerakhir = booking.pembayaran
+            ?.lastOrNull()
 
-        try {
-
-            val dataStrukJson = booking.dataStruk
-
-            if (dataStrukJson.isNullOrBlank()) {
-                Log.e(
-                    "RIWAYAT_PEMBAYARAN",
-                    "dataStruk kosong"
-                )
-
-                binding.tvTanggal.text = "-"
-                binding.tvKet.text = "-"
-
-                return
-            }
-
-            val jsonObject =
-                org.json.JSONObject(dataStrukJson)
-
-            val pembayaranArray =
-                jsonObject.optJSONArray("pembayaran")
-
-            if (pembayaranArray == null ||
-                pembayaranArray.length() == 0
-            ) {
-
-                Log.e(
-                    "RIWAYAT_PEMBAYARAN",
-                    "Array pembayaran kosong"
-                )
-
-                binding.tvTanggal.text = "-"
-                binding.tvKet.text = "-"
-
-                return
-            }
-
-            // Ambil pembayaran terakhir
-            val pembayaranTerakhir =
-                pembayaranArray.getJSONObject(
-                    pembayaranArray.length() - 1
-                )
-
-            val createdAt =
-                pembayaranTerakhir.optString(
-                    "created_at",
-                    ""
-                )
-
-            val updatedAt =
-                pembayaranTerakhir.optString(
-                    "updated_at",
-                    ""
-                )
-
-            val keterangan =
-                pembayaranTerakhir.optString(
-                    "keterangan",
-                    ""
-                )
-
-            val statusPembayaran =
-                status
-                    ?.lowercase()
-                    .orEmpty()
-
-            /*
-             * Pending:
-             * gunakan waktu created_at
-             *
-             * Success / Failed:
-             * gunakan waktu updated_at
-             */
-            val tanggalYangDipakai =
-                when (statusPembayaran) {
-
-                    "pending" -> createdAt
-
-                    "success",
-                    "failed" -> updatedAt
-
-                    else -> createdAt
-                }
-
-            binding.tvTanggal.text =
-                formatTanggalPembayaran(
-                    tanggalYangDipakai
-                )
-
-            binding.tvKet.text =
-                if (keterangan.isNotBlank()) {
-                    keterangan
-                } else {
-                    "-"
-                }
-
-            Log.d(
-                "RIWAYAT_PEMBAYARAN",
-                "Status: $statusPembayaran"
-            )
-
-            Log.d(
-                "RIWAYAT_PEMBAYARAN",
-                "Created At: $createdAt"
-            )
-
-            Log.d(
-                "RIWAYAT_PEMBAYARAN",
-                "Updated At: $updatedAt"
-            )
-
-            Log.d(
-                "RIWAYAT_PEMBAYARAN",
-                "Tanggal ditampilkan: $tanggalYangDipakai"
-            )
-
-            Log.d(
-                "RIWAYAT_PEMBAYARAN",
-                "Keterangan: $keterangan"
-            )
-
-        } catch (e: Exception) {
-
-            Log.e(
-                "RIWAYAT_PEMBAYARAN",
-                "Gagal menampilkan riwayat pembayaran: ${e.message}",
-                e
-            )
-
+        if (pembayaranTerakhir == null) {
             binding.tvTanggal.text = "-"
             binding.tvKet.text = "-"
+            return
         }
+
+        val statusPembayaran = status
+            ?.lowercase()
+            .orEmpty()
+
+        // Gunakan updated_at untuk menampilkan waktu perubahan pembayaran.
+        // Jika updated_at kosong, gunakan created_at sebagai cadangan.
+        val tanggalYangDipakai =
+            pembayaranTerakhir.updated_at
+                ?.takeIf { it.isNotBlank() }
+                ?: pembayaranTerakhir.created_at
+
+        binding.tvTanggal.text =
+            formatTanggalPembayaran(tanggalYangDipakai)
+
+        binding.tvKet.text =
+            pembayaranTerakhir.keterangan
+                ?.takeIf { it.isNotBlank() }
+                ?: "-"
+
+        Log.d(
+            "RIWAYAT_PEMBAYARAN",
+            "Created At: ${pembayaranTerakhir.created_at}"
+        )
+
+        Log.d(
+            "RIWAYAT_PEMBAYARAN",
+            "Updated At: ${pembayaranTerakhir.updated_at}"
+        )
+
+        Log.d(
+            "RIWAYAT_PEMBAYARAN",
+            "Tanggal ditampilkan: $tanggalYangDipakai"
+        )
+
+        binding.tvTanggal.text =
+            formatTanggalPembayaran(tanggalYangDipakai)
+
+        binding.tvKet.text =
+            pembayaranTerakhir.keterangan
+                ?.takeIf { it.isNotBlank() }
+                ?: "-"
+
+        Log.d(
+            "RIWAYAT_PEMBAYARAN",
+            "Tanggal: $tanggalYangDipakai, Status: $statusPembayaran"
+        )
     }
 
     private fun formatTanggalPembayaran(
         tanggal: String?
     ): String {
-
-        if (tanggal.isNullOrBlank()) {
-            return "-"
-        }
+        if (tanggal.isNullOrBlank()) return "-"
 
         return try {
+            val pola = listOf(
+                "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'",
+                "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+                "yyyy-MM-dd'T'HH:mm:ss'Z'",
+                "yyyy-MM-dd HH:mm:ss"
+            )
 
-            val inputFormat =
-                SimpleDateFormat(
-                    "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'",
-                    Locale.US
-                )
+            var hasil: java.util.Date? = null
 
-            val outputFormat =
+            for (format in pola) {
+                try {
+                    val parser = SimpleDateFormat(format, Locale.US)
+                    parser.isLenient = false
+                    hasil = parser.parse(tanggal)
+                    if (hasil != null) break
+                } catch (_: Exception) {
+                    // Coba format berikutnya.
+                }
+            }
+
+            if (hasil != null) {
                 SimpleDateFormat(
                     "dd/MM/yyyy",
                     Locale("id", "ID")
-                )
-
-            val date =
-                inputFormat.parse(tanggal)
-
-            if (date != null) {
-                outputFormat.format(date)
+                ).format(hasil)
             } else {
                 tanggal
             }
-
         } catch (e: Exception) {
-
-            Log.e(
-                "FORMAT_TANGGAL",
-                "Gagal format tanggal: $tanggal",
-                e
-            )
-
+            Log.e("FORMAT_TANGGAL", "Gagal: $tanggal", e)
             tanggal
         }
     }
@@ -635,6 +558,29 @@ class BuktiPembayaranActivity : AppCompatActivity() {
             "RINCIAN_PEMESANAN",
             "Tanggal Keluar: ${binding.tvTanggalKeluar.text}"
         )
+
+        // ==============================
+        // JUMLAH ANGGOTA WNI DAN WNA
+        // ==============================
+
+        val jumlahWNI = booking.total_pendaki_wni
+        val jumlahWNA = booking.total_pendaki_wna
+
+        val jumlahAnggota = when {
+            jumlahWNI > 0 && jumlahWNA > 0 ->
+                "$jumlahWNI WNI + $jumlahWNA WNA"
+
+            jumlahWNI > 0 ->
+                "$jumlahWNI WNI"
+
+            jumlahWNA > 0 ->
+                "$jumlahWNA WNA"
+
+            else ->
+                "-"
+        }
+
+        binding.tvJumlahAnggota.text = jumlahAnggota
     }
 
     private fun formatTanggal(

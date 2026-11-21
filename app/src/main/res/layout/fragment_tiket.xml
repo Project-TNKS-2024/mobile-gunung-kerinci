@@ -174,13 +174,17 @@
         android:id="@+id/floatingButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:contentDescription="Tambahkan Laporan"
+        android:contentDescription="Pesan Tiket"
         android:backgroundTint="@color/primary"
         app:fabSize="normal"
+        app:useCompatPadding="true"
+        app:borderWidth="0dp"
+        app:elevation="6dp"
         app:layout_anchorGravity="right|bottom"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         android:src="@drawable/ic_plus2"
+        app:tint="@android:color/white"
         android:visibility="gone"/>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

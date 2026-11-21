@@ -229,9 +229,10 @@ class DetailDataPendakiActivity : AppCompatActivity() {
                         biodata.no_hp.orEmpty()
                             .ifBlank { "-" },
 
-                    noDarurat =
-                        biodata.no_hp_darurat.orEmpty()
-                            .ifBlank { "-" },
+                    noDarurat = formatNomorDarurat(
+                        nomor = biodata.no_hp_darurat,
+                        kodeNegara = biodata.dataNegara?.dial_code
+                    ),
 
                     status =
                         status
@@ -240,6 +241,42 @@ class DetailDataPendakiActivity : AppCompatActivity() {
 
         binding.recyleViewDataPendaki.adapter =
             DetailPendakiAdapter(listPendaki)
+    }
+
+    private fun formatNomorDarurat(
+        nomor: String?,
+        kodeNegara: String?
+    ): String {
+        if (nomor.isNullOrBlank()) return "-"
+
+        val kode = kodeNegara.orEmpty().trim()
+        val nomorBersih = nomor.trim()
+
+        if (kode.isBlank()) return nomorBersih
+
+        // Jika nomor sudah memakai kode negara, jangan tambahkan lagi.
+        if (nomorBersih.startsWith("+")) {
+            return nomorBersih
+        }
+
+        val kodeAngka = kode.filter { it.isDigit() }
+        val nomorAngka = nomorBersih.filter { it.isDigit() }
+
+        if (kodeAngka.isBlank()) return nomorBersih
+
+        // Nomor lokal yang diawali 0: hilangkan 0 sebelum menambahkan kode negara.
+        val nomorInternasional = when {
+            nomorAngka.startsWith("0") ->
+                nomorAngka.drop(1)
+
+            nomorAngka.startsWith(kodeAngka) ->
+                return "+$nomorAngka"
+
+            else ->
+                nomorAngka
+        }
+
+        return "$kode $nomorInternasional"
     }
 
     private fun formatTanggalLahir(

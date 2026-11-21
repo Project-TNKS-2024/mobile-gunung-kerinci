@@ -640,25 +640,39 @@ class TiketFormDataPendakiActivity : AppCompatActivity() {
         aturTombolNavigasi()
     }
 
+
     private fun aturTombolNavigasi() {
-        binding.btnPrev.visibility = if (nomorPendaki > 1) {
-            View.VISIBLE
+        // Tombol Sebelumnya
+        if (nomorPendaki > 1) {
+            binding.btnPrev.visibility = View.VISIBLE
+
+            // Tampilkan nomor pendaki sebelumnya
+            binding.textPendakiPrev.text =
+                "Pendaki ${nomorPendaki - 1}"
         } else {
-            View.GONE
+            binding.btnPrev.visibility = View.GONE
         }
 
-        binding.btnNext.visibility = if (nomorPendaki < totalPendaki) {
-            View.VISIBLE
+        // Tombol Selanjutnya
+        if (nomorPendaki < totalPendaki) {
+            binding.btnNext.visibility = View.VISIBLE
+
+            // Tampilkan nomor pendaki berikutnya
+            binding.textPendakiNext.text =
+                "Pendaki ${nomorPendaki + 1}"
         } else {
-            View.GONE
+            binding.btnNext.visibility = View.GONE
         }
 
-        binding.buttonSimpan.visibility = if (nomorPendaki == totalPendaki) {
-            View.VISIBLE
-        } else {
-            View.GONE
-        }
+        // Tombol Simpan hanya muncul pada pendaki terakhir
+        binding.buttonSimpan.visibility =
+            if (nomorPendaki == totalPendaki) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
     }
+
 
     private fun tambahPendaki(code: String) {
         lifecycleScope.launch {

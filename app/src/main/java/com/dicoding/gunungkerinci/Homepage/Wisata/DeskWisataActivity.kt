@@ -31,27 +31,6 @@ class DeskWisataActivity : AppCompatActivity() {
             onBackPressedDispatcher.onBackPressed()
         }
 
-        // GET DATA
-        /*
-        val judul = intent.getStringExtra("judul") ?: "Wisata"
-        val deskripsi = intent.getStringExtra("deskripsi") ?: ""
-        val foto = intent.getIntExtra("foto", 0)
-
-        // SET UI
-        binding.JudulWisata.text = judul
-        binding.Deskripsi.text = deskripsi
-        binding.imageDesk.setImageResource(foto)
-
-        // 3 FOTO DEFAULT
-        val fotoList = listOf(
-            R.drawable.splash1,
-            R.drawable.splash3,
-            R.drawable.splash4
-        )
-
-        binding.recyclerViewFotoWisata.adapter = DeskFotoAdapter(fotoList)
-         */
-
         val destinasiId =
             intent.getIntExtra(
                 "id_destinasi",
@@ -104,12 +83,20 @@ class DeskWisataActivity : AppCompatActivity() {
 
                     binding.Deskripsi.text = fullDescription
 
+
                     var isExpanded = false
+
+                    // Kondisi awal: deskripsi ditampilkan maksimal 5 baris
+                    binding.Deskripsi.maxLines = 5
+                    binding.scrollDeskripsi.layoutParams.height =
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+
+                    binding.LebihBanyak.text = "Lebih Banyak"
 
                     binding.LebihBanyak.setOnClickListener {
 
                         if (isExpanded) {
-
+                            // Tutup deskripsi
                             binding.Deskripsi.maxLines = 5
 
                             binding.scrollDeskripsi.layoutParams.height =
@@ -117,36 +104,28 @@ class DeskWisataActivity : AppCompatActivity() {
 
                             binding.LebihBanyak.text = "Lebih Banyak"
 
-                            //isExpanded = false
-
                         } else {
-
+                            // Buka deskripsi
                             binding.Deskripsi.maxLines = Int.MAX_VALUE
 
                             binding.scrollDeskripsi.layoutParams.height =
                                 (450 * resources.displayMetrics.density).toInt()
 
                             binding.LebihBanyak.text = "Lebih Sedikit"
-
-                            //isExpanded = true
                         }
 
-                        binding.scrollDeskripsi.requestLayout()
+                        // Ubah kondisi setelah tombol diklik
+                        isExpanded = !isExpanded
 
-                        //isExpanded = !isExpanded
+                        binding.scrollDeskripsi.requestLayout()
                     }
+
 
                     if (destinasi.gates.isNotEmpty()) {
 
                         lokasiMaps = destinasi.gates[0].lokasi
 
                         binding.textLokasi.text = lokasiMaps
-
-                        /*
-                        findViewById<android.widget.TextView>(
-                            com.dicoding.gunungkerinci.R.id.textLokasi
-                        ).text =
-                            destinasi.gates[0].lokasi*/
                     }
 
                     val imageUrls =

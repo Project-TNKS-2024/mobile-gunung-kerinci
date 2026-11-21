@@ -5,12 +5,137 @@ import android.os.Bundle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.dicoding.gunungkerinci.R
+import android.app.Dialog
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.widget.Button
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 
-class SopActivity : AppCompatActivity() {
+class SopActivity : AppCompatActivity(),
+    SopAdapter.SOPListener {
+
+    private var downloadId: Long = -1L
+    private var receiverRegistered = false
+
+    private val driveFileId =
+        "1s6_jzg3U8VIGEBy5rI9qIVihTBDGBhMh"
+
+    private val downloadUrl: String
+        get() = "https://drive.google.com/uc?export=download&id=$driveFileId"
+
+    private val viewUrl: String
+        get() = "https://drive.google.com/file/d/$driveFileId/view"
+
+
+    private val downloadHandler = Handler(Looper.getMainLooper())
+
+    private var isCheckingDownload = false
+
+    private val checkDownloadRunnable = object : Runnable {
+        override fun run() {
+            if (downloadId == -1L) {
+                isCheckingDownload = false
+                return
+            }
+
+            val manager = getSystemService(
+                Context.DOWNLOAD_SERVICE
+            ) as DownloadManager
+
+            manager.query(
+                DownloadManager.Query().setFilterById(downloadId)
+            ).use { cursor ->
+                if (!cursor.moveToFirst()) {
+                    downloadHandler.postDelayed(this, 1000)
+                    return
+                }
+
+                val statusIndex = cursor.getColumnIndex(
+                    DownloadManager.COLUMN_STATUS
+                )
+
+                if (statusIndex < 0) {
+                    downloadHandler.postDelayed(this, 1000)
+                    return
+                }
+
+                when (cursor.getInt(statusIndex)) {
+                    DownloadManager.STATUS_SUCCESSFUL -> {
+                        isCheckingDownload = false
+                        downloadId = -1L
+                        showDownloadSuccessPopup()
+                    }
+
+                    DownloadManager.STATUS_FAILED -> {
+                        val reasonIndex = cursor.getColumnIndex(
+                            DownloadManager.COLUMN_REASON
+                        )
+
+                        val reason = if (reasonIndex >= 0) {
+                            cursor.getInt(reasonIndex)
+                        } else {
+                            -1
+                        }
+
+                        isCheckingDownload = false
+                        downloadId = -1L
+
+                        Toast.makeText(
+                            this@SopActivity,
+                            "Unduhan gagal. Kode: $reason",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+
+                    else -> {
+                        downloadHandler.postDelayed(this, 1000)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun monitorDownload() {
+        if (isCheckingDownload) return
+
+        isCheckingDownload = true
+        downloadHandler.post(checkDownloadRunnable)
+    }
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_sop)
+
+
+        val filter = IntentFilter(
+            DownloadManager.ACTION_DOWNLOAD_COMPLETE
+        )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(
+                downloadReceiver,
+                filter,
+                Context.RECEIVER_NOT_EXPORTED
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(downloadReceiver, filter)
+        }
+
+        receiverRegistered = true
+
 
         val recyclerView = findViewById<RecyclerView>(R.id.rvSop)
         recyclerView.layoutManager = LinearLayoutManager(this)
@@ -173,6 +298,289 @@ class SopActivity : AppCompatActivity() {
         )
 
         // Set adapter
-        recyclerView.adapter = SopAdapter(items)
+        recyclerView.adapter = SopAdapter(items, this)
     }
+
+
+    override fun onDownloadClicked() {
+        showSeeDownloadPopup()
+    }
+
+    private fun showSeeDownloadPopup() {
+        val dialog = Dialog(this)
+        dialog.setContentView(R.layout.popup_seedown)
+        dialog.window?.setBackgroundDrawable(
+            ColorDrawable(Color.TRANSPARENT)
+        )
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.92).toInt(),
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT
+        )
+        dialog.setCancelable(true)
+        dialog.show()
+
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.92).toInt(),
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT
+        )
+
+
+        val btnLihat = dialog.findViewById<Button>(R.id.btnLihatSOP)
+        val btnUnduh = dialog.findViewById<Button>(R.id.btnDownSOP)
+
+
+
+        fun setButtonStyle(button: Button, selected: Boolean) {
+            val blue = ContextCompat.getColor(this, R.color.primary)
+
+            val background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 8 * resources.displayMetrics.density
+                setColor(if (selected) blue else Color.WHITE)
+            }
+
+            button.background = background
+            button.backgroundTintList = null
+            button.setTextColor(if (selected) Color.WHITE else blue)
+        }
+
+        // Kondisi awal kedua tombol
+        // Awal: kedua tombol putih, teks biru
+        setButtonStyle(btnLihat, false)
+        setButtonStyle(btnUnduh, false)
+
+        btnLihat.setOnClickListener {
+            setButtonStyle(btnLihat, true)
+            setButtonStyle(btnUnduh, false)
+
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!isFinishing && !isDestroyed) {
+                    dialog.dismiss()
+                    openPdfOnline()
+                }
+            }, 150)
+        }
+
+        btnUnduh.setOnClickListener {
+            setButtonStyle(btnUnduh, true)
+            setButtonStyle(btnLihat, false)
+
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!isFinishing && !isDestroyed) {
+                    dialog.dismiss()
+                    startPdfDownload()
+                }
+            }, 150)
+        }
+
+        btnUnduh.setOnClickListener {
+            setButtonStyle(btnUnduh, true)
+            setButtonStyle(btnLihat, false)
+
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!isFinishing && !isDestroyed) {
+                    dialog.dismiss()
+                    startPdfDownload()
+                }
+            }, 150)
+        }
+
+// Kondisi awal: kedua tombol putih dengan teks biru.
+        setButtonStyle(btnLihat, false)
+        setButtonStyle(btnUnduh, false)
+
+        btnLihat.setOnClickListener {
+            setButtonStyle(btnLihat, true)
+            setButtonStyle(btnUnduh, false)
+
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!isFinishing && !isDestroyed) {
+                    dialog.dismiss()
+                    openPdfOnline()
+                }
+            }, 150)
+        }
+
+        btnUnduh.setOnClickListener {
+            setButtonStyle(btnUnduh, true)
+            setButtonStyle(btnLihat, false)
+
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!isFinishing && !isDestroyed) {
+                    dialog.dismiss()
+                    startPdfDownload()
+                }
+            }, 150)
+        }
+    }
+
+    private fun openPdfOnline() {
+        try {
+            val intent = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse(viewUrl)
+            )
+            startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Tidak dapat membuka dokumen PDF.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+
+
+    private val downloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) {
+                return
+            }
+
+            val completedId = intent.getLongExtra(
+                DownloadManager.EXTRA_DOWNLOAD_ID,
+                -1L
+            )
+
+            if (completedId != downloadId || downloadId == -1L) {
+                return
+            }
+
+            val manager = getSystemService(
+                Context.DOWNLOAD_SERVICE
+            ) as DownloadManager
+
+            manager.query(
+                DownloadManager.Query().setFilterById(completedId)
+            ).use { cursor ->
+
+                if (!cursor.moveToFirst()) {
+                    Toast.makeText(
+                        this@SopActivity,
+                        "Status unduhan tidak ditemukan.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return
+                }
+
+                val statusIndex = cursor.getColumnIndex(
+                    DownloadManager.COLUMN_STATUS
+                )
+
+                if (statusIndex == -1) return
+
+                when (cursor.getInt(statusIndex)) {
+                    DownloadManager.STATUS_SUCCESSFUL -> {
+                        showDownloadSuccessPopup()
+                    }
+
+                    DownloadManager.STATUS_FAILED -> {
+                        val reasonIndex = cursor.getColumnIndex(
+                            DownloadManager.COLUMN_REASON
+                        )
+
+                        val reason = if (reasonIndex >= 0) {
+                            cursor.getInt(reasonIndex)
+                        } else {
+                            -1
+                        }
+
+                        Toast.makeText(
+                            this@SopActivity,
+                            "Unduhan gagal. Kode: $reason. Periksa akses Google Drive.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun startPdfDownload() {
+        try {
+            val request = DownloadManager.Request(Uri.parse(downloadUrl))
+                .setTitle("SOP Gunung Kerinci")
+                .setDescription("Mengunduh dokumen SOP Gunung Kerinci...")
+                .setMimeType("application/pdf")
+                .setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+                .setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "SOPGunungKerinci2024.pdf"
+                )
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+
+            val manager =
+                getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+
+            downloadId = manager.enqueue(request)
+            monitorDownload()
+
+            Toast.makeText(
+                this,
+                "Sedang mengunduh dokumen SOP...",
+                Toast.LENGTH_LONG
+            ).show()
+
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Gagal memulai unduhan: ${e.message}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun showDownloadSuccessPopup() {
+        val dialog = Dialog(this)
+        dialog.setContentView(R.layout.popup_dokunduh)
+        dialog.window?.setBackgroundDrawable(
+            ColorDrawable(Color.TRANSPARENT)
+        )
+        dialog.setCancelable(true)
+        dialog.show()
+
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (dialog.isShowing) dialog.dismiss()
+        }, 5000)
+    }
+
+    /*override fun onStart() {
+        super.onStart()
+
+        if (!receiverRegistered) {
+            val filter = IntentFilter(
+                DownloadManager.ACTION_DOWNLOAD_COMPLETE
+            )
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(
+                    downloadReceiver,
+                    filter,
+                    Context.RECEIVER_NOT_EXPORTED
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(downloadReceiver, filter)
+            }
+
+            receiverRegistered = true
+        }
+    }
+     */
+
+    override fun onDestroy() {
+        if (receiverRegistered) {
+            unregisterReceiver(downloadReceiver)
+            receiverRegistered = false
+        }
+
+        downloadHandler.removeCallbacks(checkDownloadRunnable)
+        super.onDestroy()
+    }
+
+
 }
