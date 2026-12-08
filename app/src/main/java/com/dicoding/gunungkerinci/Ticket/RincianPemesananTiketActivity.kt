@@ -537,6 +537,76 @@ class RincianPemesananTiketActivity : AppCompatActivity() {
         }
     }
 
+
+    private fun showPopupDraft() {
+
+        val dialog = Dialog(this)
+        dialog.setContentView(R.layout.popup_draft)
+
+        dialog.window?.setBackgroundDrawable(
+            ColorDrawable(Color.TRANSPARENT)
+        )
+
+        val btnBatal = dialog.findViewById<Button>(
+            R.id.btnBatalDraft
+        )
+
+        val btnYakin = dialog.findViewById<Button>(
+            R.id.btnYakinDraft
+        )
+
+        btnBatal.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        btnYakin.setOnClickListener {
+
+            // Pastikan booking masih memiliki ID
+            if (bookingId.isBlank()) {
+
+                Toast.makeText(
+                    this,
+                    "Booking ID tidak ditemukan",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                dialog.dismiss()
+                return@setOnClickListener
+            }
+
+            Log.d(
+                "SIMPAN_DRAFT_RINCIAN",
+                "Booking dipertahankan sebagai draft: $bookingId"
+            )
+
+            dialog.dismiss()
+
+            Toast.makeText(
+                this,
+                "Draft pemesanan tiket berhasil disimpan",
+                Toast.LENGTH_SHORT
+            ).show()
+
+            // Kembali ke Home tanpa menghapus booking
+            val intent = Intent(
+                this,
+                MainActivity::class.java
+            )
+
+            intent.putExtra(
+                "navigate_home",
+                true
+            )
+
+            intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP
+            startActivity(intent)
+            finish()
+        }
+
+        dialog.show()
+    }
+
+    /*
     private fun showPopupDraft() {
         val dialog = Dialog(this)
         dialog.setContentView(R.layout.popup_draft)
@@ -563,6 +633,7 @@ class RincianPemesananTiketActivity : AppCompatActivity() {
 
         dialog.show()
     }
+     */
 
     private fun showPopupBatalkan() {
 

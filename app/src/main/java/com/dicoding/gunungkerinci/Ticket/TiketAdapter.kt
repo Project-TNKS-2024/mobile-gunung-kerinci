@@ -30,8 +30,31 @@ class TiketAdapter(
                 "pending" -> "Menunggu Pembayaran"
                 "failed" -> "Dibatalkan"
                 "success" -> getStatusTiket(data)
+
+                else -> {
+                    if (
+                        data.status_pembayaran == 0 &&
+                        data.pembayaran.isNullOrEmpty()
+                    ) {
+                        "Belum Bayar"
+                    } else {
+                        "-"
+                    }
+                }
+            }
+            /*
+            val statusPembayaran = data.pembayaran
+                ?.lastOrNull()
+                ?.status
+                ?.lowercase()
+
+            binding.textStatusTiket.text = when (statusPembayaran) {
+                "pending" -> "Menunggu Pembayaran"
+                "failed" -> "Dibatalkan"
+                "success" -> getStatusTiket(data)
                 else -> "-"
             }
+             */
 
             // Tanggal booking
             binding.tanggalBooking.text =

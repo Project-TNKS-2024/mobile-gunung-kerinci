@@ -169,6 +169,7 @@ class TiketDataPendakiActivity : AppCompatActivity() {
 
                 val body = response.body()
 
+                /*
                 if (body?.success == true) {
                     bookingDetail = body.data
                     formulirSudahFinalisasi =
@@ -179,6 +180,39 @@ class TiketDataPendakiActivity : AppCompatActivity() {
                         "Booking ${body.data.id} | status=${body.data.status_booking} | sudahFinalisasi=$formulirSudahFinalisasi"
                     )
                     loadDataFormulir()
+                    Log.d(
+                        "BOOKING",
+                        bookingDetail.toString()
+                    )
+                 */
+
+                if (body?.success == true) {
+                    bookingDetail = body.data
+
+                    // Pulihkan jumlah pendaki dari data booking
+                    totalPendaki =
+                        body.data.total_pendaki_wni +
+                                body.data.total_pendaki_wna
+
+                    // Periksa apakah formulir sudah difinalisasi
+                    formulirSudahFinalisasi =
+                        body.data.status_booking == 3
+
+                    Log.d(
+                        "RESTORE_DRAFT",
+                        "Booking ID: $bookingId | " +
+                                "Total WNI: ${body.data.total_pendaki_wni} | " +
+                                "Total WNA: ${body.data.total_pendaki_wna} | " +
+                                "Total Pendaki: $totalPendaki"
+                    )
+
+                    Log.d(
+                        "STATUS_BOOKING",
+                        "Booking ${body.data.id} | status=${body.data.status_booking} | sudahFinalisasi=$formulirSudahFinalisasi"
+                    )
+
+                    loadDataFormulir()
+
                     Log.d(
                         "BOOKING",
                         bookingDetail.toString()

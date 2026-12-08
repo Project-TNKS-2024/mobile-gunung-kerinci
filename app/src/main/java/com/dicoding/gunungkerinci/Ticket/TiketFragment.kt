@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.dicoding.gunungkerinci.Ticket.Pembayaran.BuktiPembayaranActivity
+import com.dicoding.gunungkerinci.Ticket.Pembayaran.PembayaranActivity
 import com.dicoding.gunungkerinci.databinding.FragmentTiketBinding
 import com.dicoding.gunungkerinci.model.BookingDetailData
 import com.dicoding.gunungkerinci.network.ApiConfig
@@ -41,6 +42,7 @@ class TiketFragment : Fragment() {
         //Ambil daftar tiket dari API
         getMyTiket()
 
+        /*
         tiketAdapter = TiketAdapter(listTiket) { booking ->
             val intent = Intent(
                 requireContext(),
@@ -51,6 +53,48 @@ class TiketFragment : Fragment() {
 
             startActivity(intent)
         }
+         */
+
+
+
+        tiketAdapter = TiketAdapter(listTiket) { booking ->
+
+            val intent = when (booking.status_booking) {
+
+                1, 2 -> {
+                    Intent(
+                        requireContext(),
+                        TiketDataPendakiActivity::class.java
+                    )
+                }
+
+                3 -> {
+                    Intent(
+                        requireContext(),
+                        PembayaranActivity::class.java
+                    )
+                }
+
+                else -> {
+                    Intent(
+                        requireContext(),
+                        BuktiPembayaranActivity::class.java
+                    )
+                }
+            }
+
+            intent.putExtra("booking_id", booking.id)
+
+            Log.d(
+                "KLIK_DRAFT",
+                "Booking ID: ${booking.id}, " +
+                        "Status: ${booking.status_booking}, " +
+                        "Tujuan: ${intent.component?.className}"
+            )
+
+            startActivity(intent)
+        }
+
 
         binding.rvLaporan.apply {
             layoutManager = LinearLayoutManager(requireContext())
@@ -86,6 +130,20 @@ class TiketFragment : Fragment() {
 
     private fun perbaruiFloatingButton() {
         val adaTiket = semuaBooking.any { booking ->
+            isDraftBooking(booking) ||
+                    booking.pembayaran
+                        ?.lastOrNull()
+                        ?.status
+                        ?.equals("success", ignoreCase = true) == true
+        }
+
+        binding.floatingButton.visibility =
+            if (adaTiket) View.VISIBLE else View.GONE
+    }
+
+    /*
+    private fun perbaruiFloatingButton() {
+        val adaTiket = semuaBooking.any { booking ->
             val statusPembayaran = booking.pembayaran
                 ?.lastOrNull()
                 ?.status
@@ -102,6 +160,7 @@ class TiketFragment : Fragment() {
         binding.floatingButton.visibility =
             if (adaTiket) View.VISIBLE else View.GONE
     }
+     */
 
     private fun getMyTiket() {
         viewLifecycleOwner.lifecycleScope.launch {
@@ -202,6 +261,17 @@ class TiketFragment : Fragment() {
                         )
 
                         val tiketDraft = semuaBooking.filter { booking ->
+                            if (draft) {
+                                isDraftBooking(booking)
+                            } else {
+                                booking.pembayaran
+                                    ?.lastOrNull()
+                                    ?.status
+                                    ?.equals("success", ignoreCase = true) == true
+                            }
+                        }
+                        /*
+                        val tiketDraft = semuaBooking.filter { booking ->
                             val statusPembayaran = booking.pembayaran
                                 ?.lastOrNull()
                                 ?.status
@@ -214,6 +284,7 @@ class TiketFragment : Fragment() {
                                 statusPembayaran == "success"
                             }
                         }
+                         */
 
                         Log.d(
                             "MY_TIKET_FRAGMENT",
@@ -292,6 +363,19 @@ class TiketFragment : Fragment() {
                 .setDuration(150)
                 .start()
         }
+    }
+
+    private fun isDraftBooking(booking: BookingDetailData): Boolean {
+        val statusPembayaran = booking.pembayaran
+            ?.lastOrNull()
+            ?.status
+            ?.lowercase()
+
+        return (
+                booking.status_pembayaran == 0 &&
+                        booking.pembayaran.isNullOrEmpty()
+                ) || statusPembayaran == "pending" ||
+                statusPembayaran == "failed"
     }
 
     override fun onDestroyView() {

@@ -122,6 +122,11 @@ class PembayaranActivity : AppCompatActivity() {
             showPopupBatalkan()
         }
 
+        // SIMPAN DRAFT
+        binding.btnSimpanDraft.setOnClickListener {
+            showPopupKonfirmasiSimpanDraft()
+        }
+
         // DROPDOWN METODE PEMBAYARAN
         setupMetodePembayaranDropdown()
 
@@ -207,6 +212,87 @@ class PembayaranActivity : AppCompatActivity() {
             startActivity(intent)
         }
 
+    }
+
+    private fun showPopupKonfirmasiSimpanDraft() {
+
+        val dialog = Dialog(this)
+        dialog.setContentView(R.layout.popup_draft)
+
+        dialog.window?.setBackgroundDrawable(
+            ColorDrawable(Color.TRANSPARENT)
+        )
+
+        val btnBatal = dialog.findViewById<Button>(
+            R.id.btnBatalDraft
+        )
+
+        val btnYakin = dialog.findViewById<Button>(
+            R.id.btnYakinDraft
+        )
+
+        btnBatal.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        btnYakin.setOnClickListener {
+            dialog.dismiss()
+
+            // Tetap gunakan proses informasi draft yang sudah ada
+            showPopupInfoSimpanDraft()
+        }
+
+        dialog.show()
+
+        val width = (360 * resources.displayMetrics.density).toInt()
+
+        dialog.window?.setLayout(
+            width,
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT
+        )
+    }
+
+    private fun showPopupInfoSimpanDraft() {
+
+        val dialog = Dialog(this)
+        dialog.setContentView(R.layout.popup_pembayaran)
+
+        dialog.window?.setBackgroundDrawable(
+            ColorDrawable(Color.TRANSPARENT)
+        )
+
+        dialog.setCancelable(false)
+        dialog.show()
+
+        val width = (360 * resources.displayMetrics.density).toInt()
+
+        dialog.window?.setLayout(
+            width,
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT
+        )
+
+        // Tampilkan informasi, kemudian kembali ke Home
+        android.os.Handler(
+            android.os.Looper.getMainLooper()
+        ).postDelayed({
+
+            dialog.dismiss()
+
+            val intent = Intent(
+                this@PembayaranActivity,
+                MainActivity::class.java
+            )
+
+            intent.putExtra("navigate_home", true)
+
+            intent.flags =
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+
+            startActivity(intent)
+            finish()
+
+        }, 2000)
     }
 
     private fun ambilDataPayment() {
