@@ -468,11 +468,19 @@ class ProfileDataPribadiActivity : AppCompatActivity() {
 
                     val fullName = "$firstName $lastName"
 
+                    /*
                     getSharedPreferences("profile_data", MODE_PRIVATE)
                         .edit()
                         .putBoolean("is_biodata_filled", true)
                         .putString("user_name", fullName)
                         .putString("verification_status", "pending")
+                        .apply()
+                     */
+
+                    getSharedPreferences("profile_data", MODE_PRIVATE)
+                        .edit()
+                        .putBoolean("is_biodata_filled", true)
+                        .putString("user_name", fullName)
                         .apply()
 
                     getSharedPreferences("profile_temp", MODE_PRIVATE)

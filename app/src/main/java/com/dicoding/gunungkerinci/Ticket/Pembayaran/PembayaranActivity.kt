@@ -956,6 +956,7 @@ class PembayaranActivity : AppCompatActivity() {
         }
     }
 
+    /*
     private fun showPopupBatalkan() {
         val dialog = Dialog(this)
         dialog.setContentView(R.layout.popup_pemesanan)
@@ -981,5 +982,128 @@ class PembayaranActivity : AppCompatActivity() {
         }
 
         dialog.show()
+    }
+     */
+
+    private fun showPopupBatalkan() {
+        val dialog = Dialog(this)
+        dialog.setContentView(R.layout.popup_pemesanan)
+        dialog.window?.setBackgroundDrawable(
+            ColorDrawable(Color.TRANSPARENT)
+        )
+
+        val btnBatal = dialog.findViewById<Button>(
+            R.id.btnBatalPemesanan
+        )
+
+        val btnYakin = dialog.findViewById<Button>(
+            R.id.btnYakinPemesanan
+        )
+
+        btnBatal.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        btnYakin.setOnClickListener {
+            dialog.dismiss()
+            cancelBooking()
+        }
+
+        dialog.show()
+    }
+
+    private fun cancelBooking() {
+
+        if (bookingId.isBlank()) {
+            Toast.makeText(
+                this,
+                "Booking ID tidak ditemukan",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        lifecycleScope.launch {
+            try {
+
+                Log.d(
+                    "CANCEL_BOOKING",
+                    "Membatalkan booking: $bookingId"
+                )
+
+                val response = ApiConfig
+                    .getApiService(this@PembayaranActivity)
+                    .cancelBooking(bookingId)
+
+                Log.d(
+                    "CANCEL_BOOKING",
+                    "HTTP: ${response.code()}"
+                )
+
+                Log.d(
+                    "CANCEL_BOOKING",
+                    "Response: ${response.body()}"
+                )
+
+                if (!response.isSuccessful) {
+
+                    Toast.makeText(
+                        this@PembayaranActivity,
+                        "Gagal membatalkan pemesanan. HTTP ${response.code()}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    return@launch
+                }
+
+                val body = response.body()
+
+                if (body?.success == true) {
+
+                    Toast.makeText(
+                        this@PembayaranActivity,
+                        body.message
+                            ?: "Pemesanan berhasil dibatalkan",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    // Kembali ke Home
+                    val intent = Intent(
+                        this@PembayaranActivity,
+                        MainActivity::class.java
+                    )
+
+                    intent.putExtra("navigate_home", true)
+                    intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP
+
+                    startActivity(intent)
+                    finish()
+
+                } else {
+
+                    Toast.makeText(
+                        this@PembayaranActivity,
+                        body?.message
+                            ?: "Pemesanan gagal dibatalkan",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+
+            } catch (e: Exception) {
+
+                Log.e(
+                    "CANCEL_BOOKING",
+                    "Error cancel booking",
+                    e
+                )
+
+                Toast.makeText(
+                    this@PembayaranActivity,
+                    e.message
+                        ?: "Terjadi kesalahan saat membatalkan pemesanan",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
     }
 }

@@ -136,6 +136,7 @@ class ProfileFragment : Fragment() {
                     */
 
                     // OPTIONAL → simpan ulang lokal
+                    /*
                     requireContext()
                         .getSharedPreferences("profile_data", 0)
                         .edit()
@@ -143,7 +144,14 @@ class ProfileFragment : Fragment() {
                         .putString("user_name", fullName)
                         .putString("verification_status", "pending")
                         .apply()
+                     */
 
+                    requireContext()
+                        .getSharedPreferences("profile_data", 0)
+                        .edit()
+                        .putBoolean("is_biodata_filled", true)
+                        .putString("user_name", fullName)
+                        .apply()
                 } else {
                     showDefaultProfile()
                 }
