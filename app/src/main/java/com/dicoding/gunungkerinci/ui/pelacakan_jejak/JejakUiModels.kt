@@ -52,15 +52,15 @@ internal data class JejakCheckpointUi(
     /** Tanggal absen ("23 Okt 2026"), hanya untuk kunjungan yang sudah tercatat. */
     val checkedDateLabel: String? = null,
     val timelineDate: String? = null,
-    /** Identitas kunjungan unik "naik:8" / "turun:8" (v2). */
+    /** Identitas kunjungan unik "naik:8" / "turun:8" (). */
     val visitKey: String? = null,
-    /** Fase kunjungan (v2): "naik"/"turun". */
+    /** Fase kunjungan (): "naik"/"turun". */
     val phase: String? = null,
-    /** Penanda puncak jalur (v2). */
+    /** Penanda puncak jalur (). */
     val isSummit: Boolean = false,
-    /** Jarak segmen keluar yang telah dinormalisasi arah itinerary (v2). */
+    /** Jarak segmen keluar yang telah dinormalisasi arah itinerary (). */
     val distanceToNextM: Int? = null,
-    /** Durasi segmen keluar yang telah dinormalisasi arah itinerary (v2). */
+    /** Durasi segmen keluar yang telah dinormalisasi arah itinerary (). */
     val estimatedTimeToNextMinutes: Int? = null,
     /** Durasi masuk menuju kunjungan ini dari segmen sebelumnya. */
     val travelMinutesFromPrevious: Int? = null,
@@ -138,6 +138,6 @@ internal data class LocalMemberMark(
     val postId: Int,
     val pendakiId: String,
     val pending: Boolean,
-    /** Fase kunjungan (v2) — membedakan kehadiran naik vs turun di pos yang sama. */
+    /** Fase kunjungan () — membedakan kehadiran naik vs turun di pos yang sama. */
     val phase: String? = null
 )

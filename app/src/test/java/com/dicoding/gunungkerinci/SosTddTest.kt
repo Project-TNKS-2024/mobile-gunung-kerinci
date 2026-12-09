@@ -18,8 +18,9 @@ import retrofit2.Retrofit
 import java.io.IOException
 
 /** Enam skenario skripsi TDD-C01 sampai TDD-C06; antrean lokal bukan bukti penerimaan server. */
-class PanicButtonTddTest {
+class SosTddTest {
 
+    // C01: periksa koordinat dan tingkat SOS yang valid maupun tidak valid.
     @Test
     fun `TDD-C01 - lokasi dan tingkat bahaya SOS harus valid`() {
         for (severity in listOf("low", "medium", "high")) {
@@ -31,6 +32,7 @@ class PanicButtonTddTest {
         assertNotNull("Tingkat bahaya di luar ketentuan harus ditolak", SosTriggerValidator.error(-1.6975, 101.2635, "extreme", null))
     }
 
+    // C02: periksa pilihan tautan kontak pertama dan kondisi kosong.
     @Test
     fun `TDD-C02 - kontak petugas menyiapkan nomor tujuan dan kontak kosong tidak menghasilkan tujuan`() {
         val contact = SosCallOption("Petugas", "+628123456789", null, "tel:+628123456789")
@@ -40,6 +42,7 @@ class PanicButtonTddTest {
         assertNull(SosCallTarget.prepare(listOf(contact.copy(telLink = ""))))
     }
 
+    // C03: periksa isian wajib serta format dan ukuran lampiran.
     @Test
     fun `TDD-C03 - laporan memerlukan isian wajib sedangkan lampiran opsional harus sesuai`() {
         assertNull(DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1"))
@@ -51,12 +54,14 @@ class PanicButtonTddTest {
         assertNotNull("Ukuran lampiran melebihi batas harus ditolak", DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1", "image/jpeg", 6L * 1024 * 1024))
     }
 
+    // C04: periksa aturan pemilihan error jaringan untuk antrean.
     @Test
     fun `TDD-C04 - hanya kegagalan jaringan memutuskan penyimpanan SOS ke antrean`() {
         assertTrue(SosQueueRule.simpanOffline(IOException("no network")))
         assertFalse(SosQueueRule.simpanOffline(RuntimeException("server menolak")))
     }
 
+    // C05: bedakan kode yang dapat dicoba ulang dari penolakan permanen.
     @Test
     fun `TDD-C05 - kegagalan sementara dicoba ulang dan penolakan permanen tidak dianggap terkirim`() {
         assertTrue(SosQueueRule.harusKirimUlang(code = null, error = IOException("timeout")))
@@ -68,6 +73,7 @@ class PanicButtonTddTest {
         }
     }
 
+    // C06: gunakan DAO palsu untuk memeriksa pemisahan antrean per sesi.
     @Test
     fun `TDD-C06 - antrean chat terikat sesi SOS dan dapat dihapus tanpa menyatakan terkirim`() = runBlocking {
         val api = Retrofit.Builder().baseUrl("http://localhost/").build().create(ApiService::class.java)

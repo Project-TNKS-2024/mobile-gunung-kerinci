@@ -2,13 +2,13 @@ package com.dicoding.gunungkerinci.ui.peringatan_dini
 
 internal object PeringatanDiniReducer {
 
+    // memilih peringatan dari daftar (PeringatanDiniSelector)
     fun fromWarnings(warnings: List<PeringatanDini>): PeringatanDiniUiState {
         val active = PeringatanDiniSelector.select(warnings)
         return PeringatanDiniUiState(activeWarning = active, popupVisible = active != null)
     }
 
-    // Tampilkan peringatan dari cache. Popup sengaja tidak dibuka otomatis, cukup
-    // bubble-nya, biar tidak muncul terus tiap app dibuka.
+    // Tampilkan peringatan dari cache. Popup sengaja tidak dibuka otomatis, cukup bubble-nya, biar tidak muncul terus tiap app dibuka.
     fun fromCache(items: List<PeringatanDini>, lastUpdatedAt: String?): PeringatanDiniUiState {
         val active = PeringatanDiniSelector.select(items) ?: return PeringatanDiniUiState()
         return PeringatanDiniUiState(
@@ -19,8 +19,7 @@ internal object PeringatanDiniReducer {
         )
     }
 
-    // Dipakai saat polling. Popup cuma dibuka kalau ada peringatan baru; kalau masih
-    // yang sama dan sudah ditutup user, biarkan tertutup.
+    // Dipakai saat polling. Popup cuma dibuka kalau ada peringatan baru; kalau masih yang sama dan sudah ditutup user, biarkan tertutup.
     fun onNewWarnings(
         current: PeringatanDiniUiState,
         warnings: List<PeringatanDini>,

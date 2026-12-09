@@ -26,6 +26,7 @@ class PeringatanDiniTddTest {
     private lateinit var context: Context
     private val token = "tdd-warning-session"
 
+    // Siapkan sesi, tanda terima, dan notifikasi untuk simulasi layanan.
     private fun prepareMonitoring() {
         context = ApplicationProvider.getApplicationContext()
         UserPreference(context).saveToken(token)
@@ -35,6 +36,7 @@ class PeringatanDiniTddTest {
         WarningNotifications.createChannels(context)
     }
 
+    // Bersihkan sesi dan status setelah tes agar tidak memengaruhi tes lain.
     @After
     fun cleanup() {
         if (!this::context.isInitialized) return
@@ -46,6 +48,7 @@ class PeringatanDiniTddTest {
         UserPreference(context).clearToken()
     }
 
+    // B01: daftar kosong atau pencabutan menghapus peringatan dan menutup popup pada state.
     @Test
     fun `TDD-B01 - daftar kosong dan pencabutan membersihkan peringatan serta popup`() {
         val kosong = PeringatanDiniReducer.fromWarnings(emptyList())
@@ -59,6 +62,7 @@ class PeringatanDiniTddTest {
         assertNull(shownId)
     }
 
+    // B02: pilih critical lebih dahulu; jika tingkat sama, pilih waktu terbaru.
     @Test
     fun `TDD-B02 - prioritas tingkat bahaya didahulukan lalu waktu terbaru`() {
         val lama = warning(1, "high", "2026-09-18T03:00:00.000000Z")
@@ -67,6 +71,7 @@ class PeringatanDiniTddTest {
         assertEquals(2, PeringatanDiniSelector.select(listOf(lama, baru))?.id)
     }
 
+    // B03: tutup popup, proses data yang sama, lalu buka lagi; periksa state tiap langkah.
     @Test
     fun `TDD-B03 - popup yang ditutup tidak berulang dan dapat dibuka kembali`() {
         val warning = warning(5, "high")
@@ -83,6 +88,7 @@ class PeringatanDiniTddTest {
         assertEquals(warning, dibuka.activeWarning)
     }
 
+    // B04: saat pembaruan sementara gagal, cache tetap ada dan state ditandai usang.
     @Test
     fun `TDD-B04 - cache dipertahankan dan ditandai usang saat pembaruan gagal sementara`() {
         val cache = PeringatanDiniReducer.fromCache(listOf(warning(5, "high")), "14.30")
@@ -92,6 +98,7 @@ class PeringatanDiniTddTest {
         assertTrue(gagal.isStale)
     }
 
+    // B05: simulasikan respons 401/403; periksa pembersihan state dan permintaan layanan berhenti.
     @Test
     fun `TDD-B05 - sesi atau pendakian tidak berlaku membersihkan peringatan dan menghentikan pemantauan`() {
         prepareMonitoring()
@@ -119,6 +126,8 @@ class PeringatanDiniTddTest {
         }
     }
 
+    // B06: simulasikan alarm dihentikan, peringatan lama dan baru, lalu pencabutan;
+    // periksa status alarm, peringatan aktif, dan notifikasi pada Robolectric.
     @Test
     fun `TDD-B06 - alarm baru dapat dihentikan tidak berulang dan dicabut bersama notifikasi`() {
         prepareMonitoring()
@@ -148,6 +157,7 @@ class PeringatanDiniTddTest {
         }
     }
 
+    // Buat data contoh peringatan untuk berbagai skenario tes.
     private fun warning(id: Int, severity: String, createdAt: String = "2026-09-18T03:00:00.000000Z") =
         PeringatanDini(id = id, type = "admin_broadcast", title = "Peringatan $id",
             description = "Deskripsi peringatan $id", severity = severity, createdAt = createdAt)

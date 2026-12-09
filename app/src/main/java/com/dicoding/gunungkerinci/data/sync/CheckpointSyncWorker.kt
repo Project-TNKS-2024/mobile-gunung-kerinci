@@ -18,7 +18,7 @@ import com.dicoding.gunungkerinci.pref.UserPreference
 import java.util.UUID
 
 /**
- * Kirim antrean check-in v2 (fase naik/turun) yang tersimpan saat offline.
+ * Kirim antrean check-in  (fase naik/turun) yang tersimpan saat offline.
  *
  * Aturan:
  *  - Urutkan per booking + pendaki: naik dulu, lalu turun, lalu waktu kejadian.
@@ -61,7 +61,7 @@ class CheckpointSyncWorker(
         // the next person who logs in, even when the worker survives logout.
         val bookings = antrean.map { it.bookingId }.distinct().associateWith { id ->
             sessions.readProgress(token, id) ?: runCatching {
-                val response = api.getTrackingProgressV2("Bearer ${token.removePrefix("Bearer ")}", id)
+                val response = api.getTrackingProgress("Bearer ${token.removePrefix("Bearer ")}", id)
                 if (response.code() == 401 || response.code() == 408 || response.code() == 429 || response.code() >= 500) {
                     masihAdaSisa = true
                 }
@@ -140,10 +140,10 @@ class CheckpointSyncWorker(
         val recordedAt = isoWib(log.checkedAt)
         when (log.method) {
             METHOD_QR -> {
-                val response = api.checkInQrV2(
+                val response = api.checkInQr(
                     bearer,
                     CheckpointQrRequest(
-                        qrCodeValue = "$QR_PREFIX${log.postId}",
+                        qrCodeValue = requireNotNull(log.qrCodeValue) { "Nilai QR antrean lama tidak tersedia" },
                         pendakiId = log.pendakiId,
                         latitude = log.latitude,
                         longitude = log.longitude,
@@ -165,7 +165,7 @@ class CheckpointSyncWorker(
                 if (latitude == null || longitude == null) {
                     CheckpointSyncResult.Rejected
                 } else {
-                    val response = api.checkInManualV2(
+                    val response = api.checkInManual(
                         bearer,
                         ManualCheckInRequest(
                             postId = log.postId,

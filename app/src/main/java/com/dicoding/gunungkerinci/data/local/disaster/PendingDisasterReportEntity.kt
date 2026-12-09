@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+// Laporan dan lampiran lokal yang status pengirimannya disimpan di Room.
 @Entity(tableName = "pending_disaster_reports")
 data class PendingDisasterReportEntity(
     @PrimaryKey val id: String,

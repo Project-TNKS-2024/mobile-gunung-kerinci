@@ -66,21 +66,21 @@ internal object LocationDetailUiMapper {
         val nextPost = if (currentIndex in 0 until sortedPosts.lastIndex) sortedPosts[currentIndex + 1] else null
         val currentPost = if (currentIndex >= 0) sortedPosts[currentIndex] else null
 
-        // v2: segmen keluar sudah dinormalisasi arah itinerary (turun memakai segmen mundur).
-        val isV2 = checkpoint.visitKey != null
-        val distanceMeters = if (isV2) {
+        // Segmen keluar sudah dinormalisasi arah itinerary (turun memakai segmen mundur).
+        val hasVisit = checkpoint.visitKey != null
+        val distanceMeters = if (hasVisit) {
             checkpoint.distanceToNextM?.takeIf { it >= 0 }
         } else {
             currentPost?.distanceToNextM?.takeIf { it >= 0 && nextPost != null }
         }
-        val estimateMinutes = if (isV2) {
+        val estimateMinutes = if (hasVisit) {
             checkpoint.estimatedTimeToNextMinutes?.takeIf { it >= 0 }
         } else {
             currentPost?.estimatedTimeMinutes?.takeIf { it >= 0 && nextPost != null }
         }
 
         val isLastPost = currentIndex == sortedPosts.lastIndex && sortedPosts.isNotEmpty()
-        val isRouteEnd = isV2 && checkpoint.phase == "turun" && currentIndex == 0
+        val isRouteEnd = hasVisit && checkpoint.phase == "turun" && currentIndex == 0
 
         val distanceText = if (distanceMeters != null) {
             if (distanceMeters >= 1000) {
@@ -88,7 +88,7 @@ internal object LocationDetailUiMapper {
             } else {
                 "$distanceMeters m"
             }
-        } else if (isV2 && checkpoint.isSummit) {
+        } else if (hasVisit && checkpoint.isSummit) {
             "Puncak"
         } else if (isRouteEnd) {
             "Titik Akhir"
@@ -104,7 +104,7 @@ internal object LocationDetailUiMapper {
             } else {
                 "$estimateMinutes Menit"
             }
-        } else if (isV2 && checkpoint.isSummit) {
+        } else if (hasVisit && checkpoint.isSummit) {
             "Puncak Tertinggi"
         } else if (isLastPost) {
             "Puncak Tertinggi"
@@ -113,7 +113,7 @@ internal object LocationDetailUiMapper {
         }
 
         val nextDirectedPost = when {
-            !isV2 -> nextPost
+            !hasVisit -> nextPost
             checkpoint.phase == "turun" || checkpoint.isSummit -> sortedPosts.getOrNull(currentIndex - 1)
             else -> nextPost
         }

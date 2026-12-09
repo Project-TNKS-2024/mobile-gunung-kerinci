@@ -46,6 +46,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.dicoding.gunungkerinci.R
 
+// Atur bubble dan popup sesuai peringatan aktif serta status tampilan.
 @Composable
 internal fun PeringatanDiniOverlay(
     uiState: PeringatanDiniUiState,
@@ -58,6 +59,7 @@ internal fun PeringatanDiniOverlay(
     val warning = uiState.activeWarning
 
     Box(modifier = Modifier.fillMaxSize()) {
+        // Bubble tersedia saat ada peringatan; klik diteruskan ke pemanggil.
         if (warning != null) {
             PeringatanDiniBubble(
                 modifier = Modifier
@@ -67,6 +69,7 @@ internal fun PeringatanDiniOverlay(
             )
         }
 
+        // Tanpa peringatan, popup menampilkan error, hasil kosong, atau status pemeriksaan.
         if (warning == null && uiState.popupVisible) {
             AlertDialog(onDismissRequest = onClosePopup,
                 title = { Text("Peringatan Dini") },
@@ -81,6 +84,7 @@ internal fun PeringatanDiniOverlay(
                 },
                 confirmButton = { TextButton(onClick = onClosePopup) { Text("Tutup") } })
         }
+        // Jika ada peringatan, tampilkan rincian beserta tindakan yang tersedia.
         if (warning != null && uiState.popupVisible) {
             PeringatanDiniDialog(
                 warning = warning,
@@ -99,6 +103,7 @@ internal fun PeringatanDiniOverlay(
     }
 }
 
+// Tampilkan ikon sirene yang meneruskan klik melalui onClick.
 @Composable
 private fun PeringatanDiniBubble(
     modifier: Modifier = Modifier,
@@ -132,6 +137,7 @@ private fun PeringatanDiniBubble(
     }
 }
 
+// Tampilkan rincian peringatan, status lokasi, dan tindakan untuk pengguna.
 @Composable
 private fun PeringatanDiniDialog(
     warning: PeringatanDini,
@@ -224,6 +230,7 @@ private fun PeringatanDiniDialog(
                         lineHeight = 20.sp
                     )
 
+                    // Tandai data yang belum tersinkron bila waktu pembaruan tersedia.
                     if (lastUpdatedAt != null) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
@@ -240,6 +247,7 @@ private fun PeringatanDiniDialog(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
+                    // Minta pembaruan lokasi melalui callback, kecuali proses sedang berjalan.
                     // Tombol update lokasi
                     Row(
                         modifier = Modifier
@@ -277,6 +285,7 @@ private fun PeringatanDiniDialog(
                         )
                     }
 
+                    // Bedakan proses mencari lokasi dan mengirimnya.
                     if (isUpdatingLocation) {
                         ProcessIndicator(if (isSendingLocation) "Mengirim lokasi…" else "Mencari lokasi…")
                         Spacer(modifier = Modifier.height(6.dp))
@@ -292,6 +301,7 @@ private fun PeringatanDiniDialog(
                         )
                     }
 
+                    // Tampilkan tombol penghenti hanya saat alarm berbunyi.
                     if (alarmRinging) {
                         Spacer(modifier = Modifier.height(20.dp))
                         Button(

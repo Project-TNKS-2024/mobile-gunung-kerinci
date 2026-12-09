@@ -148,7 +148,7 @@ class TrackingRepository(
             longitude = longitude.toDoubleOrNull() ?: 0.0,
             altitude = altitude?.toDouble(),
             radiusMeter = radiusMeter?.toDouble() ?: 0.0,
-            qrCodeValue = null,
+            qrCodeValue = qrCodeValue,
             status = "active",
             estimatedTimeMinutes = estimatedTimeMinutes,
             temperatureC = temperatureC,
@@ -181,7 +181,8 @@ class TrackingRepository(
             estimatedDescentTimeMinutes = estimatedDescentTimeMinutes,
             mountainStatus = mountainStatus,
             waterSourceStatus = waterSourceStatus,
-            campingStatus = campingStatus
+            campingStatus = campingStatus,
+            qrCodeValue = qrCodeValue
         )
     }
 }

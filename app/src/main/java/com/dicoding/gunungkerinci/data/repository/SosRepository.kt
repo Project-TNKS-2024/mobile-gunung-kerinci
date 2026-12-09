@@ -23,6 +23,7 @@ internal class SosRepository(
     fun cachedActive(token: String): SosActiveData? = sessions?.active(token)
     fun isCurrentSession(token: String): Boolean = sessions?.isCurrent(token) ?: false
 
+    // Kirim koordinat dan tingkat SOS; sukses memerlukan data yang dikonfirmasi server.
     suspend fun trigger(
         token: String,
         latitude: Double,
@@ -57,6 +58,7 @@ internal class SosRepository(
         }
     }
 
+    // Ambil status SOS dari server dan perbarui cache sesi akun.
     suspend fun getActive(token: String): Result<SosActiveData?> = runCatching {
         sessions?.resolveOwner(token, api)
         check(sessions == null || sessions.isCurrent(token)) { "Akun telah berubah. Buka kembali SOS." }
@@ -71,7 +73,7 @@ internal class SosRepository(
         }
     }
 
-    /** Simpan SOS ke antrean lokal saat tidak ada jaringan. */
+    /** Simpan SOS lokal jika DAO dan identitas akun tersedia; belum berarti server menerima. */
     suspend fun savePendingSos(
         token: String,
         latitude: Double,

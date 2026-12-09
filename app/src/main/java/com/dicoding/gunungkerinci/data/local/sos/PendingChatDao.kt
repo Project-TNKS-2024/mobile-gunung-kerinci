@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+// Akses antrean chat berdasarkan pemilik dan ID sesi SOS.
 @Dao
 interface PendingChatDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)

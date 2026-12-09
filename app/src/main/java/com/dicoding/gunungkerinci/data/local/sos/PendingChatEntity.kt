@@ -7,7 +7,7 @@ import com.dicoding.gunungkerinci.data.local.sync.SyncStatus
 
 /**
  * Pesan chat darurat yang menunggu dikirim.
- * Hanya dibuat saat SOS sudah aktif di server, karena backend butuh id_sos.
+ * Membutuhkan ID sesi SOS; saat offline status aktif terakhir dapat berasal dari cache.
  */
 @Entity(tableName = "pending_sos_chats")
 data class PendingChatEntity(

@@ -32,9 +32,20 @@ internal class SyncScheduler(context: Context) {
     fun scheduleSosSync() {
         val request = OneTimeWorkRequestBuilder<PendingSosSyncWorker>()
             .setConstraints(constraints)
+            .setInputData(workDataOf(SOS_RECOVERY to true))
             .build()
         WorkManager.getInstance(appContext)
-            .enqueueUniqueWork(WORK_NAME_SOS, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+            .enqueueUniqueWork(WORK_NAME_SOS, ExistingWorkPolicy.KEEP, request)
+    }
+
+    /** Backoff berjalan terpisah agar login/koneksi pulih dapat memicu recovery segera. */
+    fun scheduleSosRetry() {
+        val request = OneTimeWorkRequestBuilder<PendingSosSyncWorker>()
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(appContext)
+            // Tambahkan tail agar pemicu yang datang ketika worker hampir selesai tidak hilang.
+            .enqueueUniqueWork("tnks_sos_retry", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
     /** Kirim ulang pesan chat darurat yang tersimpan saat offline. */
@@ -54,9 +65,11 @@ internal class SyncScheduler(context: Context) {
             .enqueueUniqueWork("tnks_disaster_report_sync", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
-    private companion object {
+    companion object {
+        const val SOS_RECOVERY = "sos_recovery"
         const val WORK_NAME_CHECKPOINT = "tnks_checkpoint_sync"
-        const val WORK_NAME_SOS = "tnks_sos_sync"
+        // Nama baru melewati chain APPEND dari APK lama tanpa membatalkan request aktif.
+        const val WORK_NAME_SOS = "tnks_sos_recovery"
         const val WORK_NAME_CHAT = "tnks_chat_sync"
     }
 }

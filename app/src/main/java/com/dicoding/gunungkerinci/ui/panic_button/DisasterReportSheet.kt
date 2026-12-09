@@ -66,6 +66,7 @@ internal fun DisasterReportSheet(
     var lampiranName by remember { mutableStateOf("") }
     var lampiranMime by remember { mutableStateOf<String?>(null) }
     var lampiranSize by remember { mutableStateOf(0L) }
+    // Setelah tersimpan lokal, form tidak lagi dapat diedit pada tampilan ini.
     val saved = uiState.savedReportId != null
     val editable = !uiState.isSending && !saved
     LaunchedEffect(Unit) { onRequestLocation() }

@@ -33,7 +33,7 @@ import com.dicoding.gunungkerinci.data.local.warning.PeringatanDiniMetaEntity
         PeringatanDiniEntity::class,
         PeringatanDiniMetaEntity::class
     ],
-    version = 22,
+    version = 23,
     exportSchema = false
 )
 abstract class TnksDatabase : RoomDatabase() {
@@ -46,6 +46,11 @@ abstract class TnksDatabase : RoomDatabase() {
     abstract fun peringatanDiniDao(): PeringatanDiniDao
 
     companion object {
+        internal val CHECKPOINT_QR_MIGRATION = object : Migration(22, 23) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE checkpoint_logs ADD COLUMN qr_code_value TEXT")
+            }
+        }
         internal val CLIENT_EVENT_PREFIX_MIGRATION = object : Migration(21, 22) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 // Salin tabel agar rename juga kompatibel dengan SQLite Android lama.
@@ -229,6 +234,7 @@ abstract class TnksDatabase : RoomDatabase() {
                     .addMigrations(LOCAL_ID_AND_POST_INFO_MIGRATION)
                     .addMigrations(CONSISTENT_COLUMN_NAMES_MIGRATION)
                     .addMigrations(CLIENT_EVENT_PREFIX_MIGRATION)
+                    .addMigrations(CHECKPOINT_QR_MIGRATION)
                     .fallbackToDestructiveMigration()
                     .build().also { INSTANCE = it }
             }

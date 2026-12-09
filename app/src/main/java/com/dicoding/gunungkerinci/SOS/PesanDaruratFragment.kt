@@ -76,6 +76,7 @@ class PesanDaruratFragment : Fragment() {
         }
     }
 
+    // Perbarui sesi dan pesan selama layar berada dalam keadaan RESUMED.
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         viewLifecycleOwner.lifecycleScope.launch {
@@ -85,6 +86,7 @@ class PesanDaruratFragment : Fragment() {
         }
     }
 
+    // Siapkan salinan JPEG di penyimpanan aplikasi sebelum pengiriman.
     private fun handlePickedImage(uri: Uri) {
         val context = requireContext().applicationContext
         viewModel.sendImage(currentToken, prepareImage = {

@@ -12,6 +12,7 @@ internal data class SosUiState(
     val errorMessage: String? = null,
     val cooldownSeconds: Int? = null,
     val queuedOffline: Boolean = false,
+    val deliveryMessage: String? = null,
     val activeSos: SosActiveData? = null,
     val isLoadingActive: Boolean = false,
     val callOptions: List<SosCallOption> = emptyList(),
@@ -30,12 +31,12 @@ internal data class SosChatUiState(
     val sessionInfo: String? = null,
     val isLoading: Boolean = false,
     val isSending: Boolean = false,
-    /** Chat hanya bisa dikirim kalau server punya SOS aktif. */
+    /** Mengikuti status sesi yang diketahui; saat offline status cache perlu diperiksa ulang. */
     val isSosActive: Boolean = false,
     val errorMessage: String? = null
 )
 
-/** Pesan chat yang menunggu dikirim, tampil sebagai bubble pending. */
+/** Pesan lokal yang menunggu atau ditolak, ditampilkan pada percakapan. */
 internal data class QueuedChatUi(
     val id: String,
     val content: String?,

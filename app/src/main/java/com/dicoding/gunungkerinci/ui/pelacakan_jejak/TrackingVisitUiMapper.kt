@@ -1,7 +1,7 @@
 package com.dicoding.gunungkerinci.ui.pelacakan_jejak
 
-import com.dicoding.gunungkerinci.model.TrackingProgressV2Hiker
-import com.dicoding.gunungkerinci.model.TrackingVisitV2
+import com.dicoding.gunungkerinci.model.TrackingProgressHiker
+import com.dicoding.gunungkerinci.model.TrackingVisit
 import com.dicoding.gunungkerinci.model.TrackingPost
 import com.dicoding.gunungkerinci.model.PhaseProgress
 import com.dicoding.gunungkerinci.data.local.checkpoint.CheckpointLogEntity
@@ -10,16 +10,16 @@ import com.dicoding.gunungkerinci.data.repository.isoWib
 import kotlin.math.roundToInt
 
 /**
- * Memetakan itinerary v2 (naik + turun) menjadi daftar kartu timeline.
+ * Memetakan itinerary  (naik + turun) menjadi daftar kartu timeline.
  * Warna mengikuti status kunjungan (hijau/merah/abu-abu); label "Berikutnya"
  * ditandai terpisah lewat `isNext`.
  */
 internal object TrackingVisitUiMapper {
 
     fun toCheckpointUi(
-        visits: List<TrackingVisitV2>,
+        visits: List<TrackingVisit>,
         nextVisitKey: String?,
-        hikers: List<TrackingProgressV2Hiker>,
+        hikers: List<TrackingProgressHiker>,
         pendingVisitKeys: Set<String> = emptySet()
     ): List<JejakCheckpointUi> {
         val items = visits.map { visit ->
@@ -67,7 +67,7 @@ internal object TrackingVisitUiMapper {
     }
 
     /** Bentuk yang sama dengan itinerary server, hanya dari konfigurasi backend yang dicache. */
-    fun fromPosts(posts: List<TrackingPost>): List<TrackingVisitV2> {
+    fun fromPosts(posts: List<TrackingPost>): List<TrackingVisit> {
         val sorted = posts.sortedBy { it.urutan }
         if (sorted.isEmpty() || sorted.count { it.isSummit } != 1 || !sorted.last().isSummit ||
             sorted.map { it.urutan }.distinct().size != sorted.size) return emptyList()
@@ -82,7 +82,7 @@ internal object TrackingVisitUiMapper {
             val minutes = if (next == null) null else if (outgoingDown) {
                 post.estimatedDescentTimeMinutes
             } else post.estimatedTimeMinutes
-            TrackingVisitV2(
+            TrackingVisit(
                 visitKey = "$phase:${post.id}", visitOrder = index + 1, phase = phase,
                 postId = post.id, nama = post.nama, urutan = post.urutan,
                 isSummit = post.isSummit, completed = false,
@@ -93,12 +93,12 @@ internal object TrackingVisitUiMapper {
     }
 
     /** Overlay data lokal yang belum ditolak; identitas selalu pos + fase. */
-    fun project(hiker: TrackingProgressV2Hiker, logs: List<CheckpointLogEntity>): TrackingProgressV2Hiker {
+    fun project(hiker: TrackingProgressHiker, logs: List<CheckpointLogEntity>): TrackingProgressHiker {
         val local = logs.filter {
             it.pendakiId == hiker.pendakiId && it.syncStatus != SyncStatus.REJECTED.name && it.retryCount < 99
         }.associateBy { "${it.phase}:${it.postId}" }
         var arrival: Long? = null
-        var previous: TrackingVisitV2? = null
+        var previous: TrackingVisit? = null
         val visits = hiker.visits.sortedBy { it.visitOrder }.map { visit ->
             val log = local[visit.visitKey]
             val current = if (!visit.completed && log != null) visit.copy(
@@ -119,7 +119,7 @@ internal object TrackingVisitUiMapper {
         // mengubah hasil akhir.
         val projected = CheckpointVisitRules.apply(visits)
         val phase = if (projected.any { it.isSummit && it.completed }) "turun" else "naik"
-        fun progress(items: List<TrackingVisitV2>): PhaseProgress {
+        fun progress(items: List<TrackingVisit>): PhaseProgress {
             val done = items.count { it.completed }
             return PhaseProgress(done, items.size, if (items.isEmpty()) 0 else (done * 100.0 / items.size).roundToInt())
         }

@@ -22,7 +22,7 @@ class CheckpointApiException(
 internal data class CheckpointErrorEnvelope(
     @SerializedName("success") val success: Boolean?,
     @SerializedName("message") val message: String?,
-    @SerializedName("errors") val errors: CheckpointV2Error?
+    @SerializedName("errors") val errors: CheckpointError?
 )
 
 /** Retrofit keeps non-2xx JSON in errorBody(), never body(). */

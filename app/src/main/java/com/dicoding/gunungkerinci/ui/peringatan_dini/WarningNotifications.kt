@@ -12,13 +12,17 @@ import androidx.core.app.NotificationManagerCompat
 import com.dicoding.gunungkerinci.MainActivity
 import com.dicoding.gunungkerinci.R
 
+// Menyiapkan kanal dan notifikasi untuk pemantauan serta alarm peringatan dini.
 internal object WarningNotifications {
+    // ID kanal dan notifikasi membedakan status pemantauan dari alarm.
     const val MONITOR_CHANNEL = "warning_monitoring_v1"
     const val ALERT_CHANNEL = "early_warning_alarm_v1"
     const val MONITOR_ID = 4100
     const val ALERT_ID = 4101
+    // Kunci data tambahan untuk menentukan apakah layar peringatan dibuka.
     const val OPEN_WARNING = "open_early_warning"
 
+    // Buat kanal pemantauan dan alarm pada Android 8 ke atas.
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         context.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
@@ -37,12 +41,14 @@ internal object WarningNotifications {
         ))
     }
 
+    // Periksa apakah notifikasi aplikasi dan kanal alarm tidak dinonaktifkan.
     fun allowed(context: Context): Boolean {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
         return Build.VERSION.SDK_INT < 26 || context.getSystemService(NotificationManager::class.java)
             .getNotificationChannel(ALERT_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
+    // Siapkan tindakan membuka MainActivity saat notifikasi diketuk.
     private fun contentIntent(context: Context, warning: Boolean) = PendingIntent.getActivity(
         context, if (warning) 1 else 0,
         Intent(context, MainActivity::class.java).apply {
@@ -51,11 +57,13 @@ internal object WarningNotifications {
         }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
+    // Siapkan perintah ke layanan untuk tombol pada notifikasi.
     private fun action(context: Context, action: String) = PendingIntent.getService(
         context, action.hashCode(), Intent(context, WarningMonitoringService::class.java).setAction(action),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
+    // Buat notifikasi status pemantauan dengan tombol untuk menghentikannya.
     fun monitoring(context: Context, message: String): Notification =
         NotificationCompat.Builder(context, MONITOR_CHANNEL)
             .setSmallIcon(R.drawable.ic_warning_notification)
@@ -68,6 +76,7 @@ internal object WarningNotifications {
             .addAction(0, "Hentikan pemantauan", action(context, WarningMonitoringService.STOP_MONITORING))
             .build()
 
+    // Buat notifikasi bahaya; tombol penghenti tersedia saat alarm berbunyi.
     fun alert(context: Context, warning: PeringatanDini, ringing: Boolean): Notification =
         NotificationCompat.Builder(context, ALERT_CHANNEL)
             .setSmallIcon(R.drawable.ic_warning_notification)

@@ -10,7 +10,7 @@ import androidx.lifecycle.lifecycleScope
 import com.dicoding.gunungkerinci.data.repository.ActiveHikeRepository
 import com.dicoding.gunungkerinci.data.repository.TrackingProgressRepository
 import com.dicoding.gunungkerinci.data.repository.TrackingRepository
-import com.dicoding.gunungkerinci.model.TrackingProgressV2Hiker
+import com.dicoding.gunungkerinci.model.TrackingProgressHiker
 import com.dicoding.gunungkerinci.network.ApiConfig
 import com.dicoding.gunungkerinci.pref.UserPreference
 import kotlinx.coroutines.CancellationException
@@ -56,7 +56,7 @@ class JejakHistoryActivity : AppCompatActivity() {
                 val bookings = ActiveHikeRepository(api).getBookings(token).getOrThrow()
                 val booking = bookings.firstOrNull { it.id == bookingId && it.statusBooking in listOf(7, 8) }
                     ?: error("Riwayat tiket selesai tidak ditemukan atau tidak dapat diakses.")
-                val progress = TrackingProgressRepository(api).getProgressV2(token, bookingId).getOrThrow()
+                val progress = TrackingProgressRepository(api).getProgress(token, bookingId).getOrThrow()
                 check(progress.bookingId == bookingId) { "Respons riwayat tidak sesuai tiket." }
                 val gateId = booking.gateMasuk?.id ?: error("Jalur perjalanan tidak tersedia.")
                 val posts = TrackingRepository(api).getPosts(token, gateId).getOrThrow()
@@ -87,7 +87,7 @@ class JejakHistoryActivity : AppCompatActivity() {
         }
     }
 
-    private fun historyCheckpoints(hikers: List<TrackingProgressV2Hiker>, date: String? = null): List<JejakCheckpointUi> {
+    private fun historyCheckpoints(hikers: List<TrackingProgressHiker>, date: String? = null): List<JejakCheckpointUi> {
         val allVisits = hikers.flatMap { it.visits }
         val visits = hikers.firstOrNull()?.visits.orEmpty().map { visit ->
             val recorded = allVisits.filter { it.visitKey == visit.visitKey && it.completed }

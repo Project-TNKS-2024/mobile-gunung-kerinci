@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 
+// Akses dan ubah status antrean SOS milik akun tertentu.
 @Dao
 interface PendingSosDao {
     @Query("SELECT * FROM pending_sos WHERE owner_key = :ownerKey AND owner_key != '' ORDER BY created_at DESC LIMIT 1")
@@ -25,8 +26,8 @@ interface PendingSosDao {
     @Query("DELETE FROM pending_sos WHERE sync_status = 'SENT' AND owner_key = :ownerKey")
     suspend fun deleteSent(ownerKey: String)
 
-    @Query("UPDATE pending_sos SET sync_status = :status, retry_count = retry_count + 1 WHERE id = :id AND owner_key = :ownerKey")
-    suspend fun markFailed(id: String, ownerKey: String, status: String = "FAILED")
+    @Query("UPDATE pending_sos SET sync_status = :status, retry_count = retry_count + 1, rejection_reason = :reason WHERE id = :id AND owner_key = :ownerKey")
+    suspend fun markFailed(id: String, ownerKey: String, status: String = "FAILED", reason: String? = null)
 
     @Query("UPDATE pending_sos SET sync_status = 'REJECTED', rejection_reason = :reason WHERE id = :id AND owner_key = :ownerKey")
     suspend fun markPermanentFailure(id: String, ownerKey: String, reason: String)

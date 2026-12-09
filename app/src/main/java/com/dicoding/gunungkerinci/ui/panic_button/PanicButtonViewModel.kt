@@ -30,6 +30,7 @@ internal class PanicButtonViewModel(
     private var pendingJob: Job? = null
     private var pendingToken: String? = null
 
+    // Amati status SOS lokal milik akun saat ini dan perbarui tampilan.
     private fun observePending(token: String) {
         if (pendingToken == token && pendingJob?.isActive == true) return
         pendingJob?.cancel()
@@ -43,14 +44,16 @@ internal class PanicButtonViewModel(
                 val wasQueued = _uiState.value.queuedOffline
                 _uiState.update {
                     it.copy(queuedOffline = queued,
+                        deliveryMessage = pendingSosMessage(pending),
                         errorMessage = if (wasQueued && pending?.syncStatus == "REJECTED")
-                            pending?.rejectionReason ?: "SOS dalam antrean ditolak server. Periksa status dan coba lagi." else it.errorMessage)
+                            pending.rejectionReason ?: "SOS dalam antrean ditolak server. Periksa status dan coba lagi." else it.errorMessage)
                 }
                 if (wasQueued && !queued && currentToken.isNotBlank()) loadActive(currentToken)
             }
         }
     }
 
+    // Validasi dan kirim SOS; jika jaringan gagal, coba simpan ke antrean lokal.
     fun sendSos(
         token: String,
         latitude: Double,
@@ -99,7 +102,7 @@ internal class PanicButtonViewModel(
                                     errorMessage = error.message
                                 )
                             }
-                            // Tidak ada sinyal, simpan ke antrean lokal lalu jadwalkan sync.
+                            // IOException: coba simpan lokal dan jadwalkan pengiriman ulang.
                             SosQueueRule.simpanOffline(error) -> {
                                 val tersimpan = sosRepository.savePendingSos(
                                     token = token,
@@ -108,11 +111,15 @@ internal class PanicButtonViewModel(
                                     severity = severity,
                                     message = message
                                 )
-                                if (tersimpan) syncScheduler?.scheduleSosSync()
+                                if (tersimpan) {
+                                    syncScheduler?.scheduleSosSync()
+                                    syncScheduler?.scheduleSosRetry()
+                                }
                                 _uiState.update {
                                     it.copy(
                                         isSending = false,
                                         queuedOffline = tersimpan || it.queuedOffline,
+                                        deliveryMessage = if (tersimpan) "SOS tersimpan di perangkat, menunggu pengiriman otomatis saat jaringan tersedia." else it.deliveryMessage,
                                         successMessage = if (tersimpan) {
                                             "SOS tersimpan di perangkat, menunggu koneksi."
                                         } else null,
@@ -137,6 +144,8 @@ internal class PanicButtonViewModel(
         }
     }
 
+    // Cari lokasi sekali; jika tersedia, lanjutkan ke validasi dan pengiriman SOS.
+    // Jika lokasi tidak tersedia, tampilkan error tanpa melanjutkan pengiriman.
     fun prepareAndSendSos(token: String, severity: String, location: suspend () -> Pair<Double, Double>?) {
         if (_uiState.value.isSending || _uiState.value.isPreparingLocation) return
         _uiState.update { it.copy(isPreparingLocation = true, errorMessage = null, successMessage = null) }

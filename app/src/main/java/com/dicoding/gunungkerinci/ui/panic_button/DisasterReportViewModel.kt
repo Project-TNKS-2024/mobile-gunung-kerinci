@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+// Mengelola lokasi, formulir, dan status laporan bencana pada layar.
 internal class DisasterReportViewModel(private val repository: DisasterReportRepository) : ViewModel() {
     private val _uiState = MutableStateFlow(DisasterReportUiState())
     val uiState: StateFlow<DisasterReportUiState> = _uiState.asStateFlow()
@@ -23,6 +24,7 @@ internal class DisasterReportViewModel(private val repository: DisasterReportRep
     private var reportsJob: Job? = null
     private var observedToken: String? = null
 
+    // Amati laporan lokal untuk akun saat ini dan jadwalkan sinkronisasi.
     fun observeReports(token: String) {
         if (observedToken == token && reportsJob?.isActive == true) return
         reportsJob?.cancel()
@@ -43,6 +45,7 @@ internal class DisasterReportViewModel(private val repository: DisasterReportRep
         }
     }
 
+    // Cari lokasi untuk laporan dan simpan hasil atau pesan kesalahan ke state.
     fun findLocation(find: suspend () -> Location?) {
         if (_uiState.value.isSending || _uiState.value.savedReportId != null) return
         locationJob?.cancel()
@@ -60,11 +63,13 @@ internal class DisasterReportViewModel(private val repository: DisasterReportRep
         }
     }
 
+    // Batalkan pencarian lokasi dan tampilkan alasan lokasi belum tersedia.
     fun locationUnavailable(message: String) {
         locationJob?.cancel()
         _uiState.update { it.copy(isLocating = false, location = null, locationError = message) }
     }
 
+    // Periksa formulir dan umur lokasi, lalu simpan lokal sebelum dijadwalkan.
     fun submit(token: String, potensi: String, deskripsi: String, lokasi: String, attachmentUri: Uri?, attachmentMime: String?) {
         val state = _uiState.value
         if (state.isSending || state.isLocating || state.savedReportId != null) return
@@ -102,6 +107,7 @@ internal class DisasterReportViewModel(private val repository: DisasterReportRep
         }
     }
 
+    // Muat riwayat laporan dari server untuk akun saat ini.
     fun loadReports(token: String) {
         observeReports(token)
         if (_uiState.value.isLoadingReports) return

@@ -12,24 +12,22 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import java.util.concurrent.atomic.AtomicBoolean
 
-// Satu-satunya tempat mengambil lokasi. Dulu ada 3 salinan getLastKnownLocation()
-// yang cuma membaca catatan sistem, jadi gagal ("Lokasi tidak tersedia") waktu
-// catatannya kosong. cariSekarang() meminta lokasi baru, dengan batas waktu.
+// Menyediakan pencarian lokasi dan lokasi terakhir yang masih layak sebagai cadangan.
 internal object LokasiProvider {
 
-    // Lokasi lebih tua dari ini dianggap basi, tidak dikirim ke server.
+    // Batas umur lokasi default: 5 menit.
     const val UMUR_MAKS_MS = 5 * 60 * 1000L
 
-    // Batas waktu menunggu lokasi baru.
+    // Batas waktu default menunggu hasil pencarian: 15 detik.
     const val TIMEOUT_MS = 15_000L
 
-    // GPS sedang aktif?
+    // Periksa apakah penyedia GPS aktif.
     fun gpsAktif(context: Context): Boolean {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return false
         return runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)
     }
 
-    // Catatan lokasi terakhir dari sistem. Bisa null kalau belum ada yang mengukur.
+    // Pilih catatan lokasi terbaru dari GPS atau jaringan; bisa null jika tidak tersedia.
     @SuppressLint("MissingPermission")
     fun lastKnown(context: Context): Location? {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
@@ -38,20 +36,19 @@ internal object LokasiProvider {
             .maxByOrNull { it.time }
     }
 
-    // Lokasi masih layak dipakai? Terima waktu (Long), bukan Location,
-    // supaya murni fungsi waktu dan gampang diuji.
+    // Periksa waktu lokasi: tidak boleh di masa depan atau lebih dari 5 menit.
     fun layak(waktuLokasiMs: Long?, sekarang: Long = System.currentTimeMillis()): Boolean =
         waktuLokasiMs != null && (sekarang - waktuLokasiMs) in 0..UMUR_MAKS_MS
 
+    // Periksa waktu lokasi dan umur berdasarkan waktu perangkat sejak menyala.
     private fun layak(lokasi: Location, umurMaksMs: Long): Boolean {
         val umurNanos = SystemClock.elapsedRealtimeNanos() - lokasi.elapsedRealtimeNanos
         return layak(lokasi.time) && umurNanos >= 0 && umurNanos / 1_000_000 <= umurMaksMs
     }
 
-    // Minta lokasi baru. Hasilnya dilaporkan sekali:
-    // - dapat sebelum batas waktu -> pakai lokasi itu
-    // - lewat batas waktu / gagal -> pakai catatan lama, asal belum basi
-    // - tidak ada sama sekali -> null
+    // Minta lokasi saat ini dan laporkan hasil melalui callback paling sekali.
+    // Saat gagal, habis waktu, atau hasil tidak layak, gunakan cadangan;
+    // jika cadangan tidak layak atau tidak tersedia, hasilnya null.
     @SuppressLint("MissingPermission")
     fun cariSekarang(
         context: Context,
@@ -94,7 +91,7 @@ internal object LokasiProvider {
         handler.postDelayed(batasWaktu, timeoutMs)
     }
 
-    // Catatan lama yang masih layak, dipakai kalau pencarian gagal.
+    // Gunakan lokasi terakhir hanya jika memenuhi batas umur yang berlaku.
     private fun cadangan(context: Context, umurMaksMs: Long): Location? =
         lastKnown(context)?.takeIf { layak(it, umurMaksMs) }
 }

@@ -24,7 +24,8 @@ data class TrackingPost(
     @SerializedName("map_image_url") val mapImageUrl: String? = null,
     @SerializedName("water_source_status") val waterSourceStatus: String? = null,
     @SerializedName("camping_status") val campingStatus: String? = null,
-    @SerializedName("map_image_url_turun") val mapImageUrlTurun: String? = null
+    @SerializedName("map_image_url_turun") val mapImageUrlTurun: String? = null,
+    @SerializedName("qr_code_value") val qrCodeValue: String? = null
 )
 
 typealias TrackingPostResponse = BaseResponse<List<TrackingPost>>

@@ -24,6 +24,7 @@ internal class WarningAlarmAudio(private val context: Context) {
     private var focusRequest: AudioFocusRequest? = null
     private var prepared = false
     private var hasFocus = false
+    // Saat fokus audio hilang, jeda suara; saat kembali, lanjutkan jika sudah siap.
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
@@ -37,6 +38,7 @@ internal class WarningAlarmAudio(private val context: Context) {
         }
     }
 
+    // Minta fokus sebelum memutar suara dan mulai getaran jika perangkat mendukung.
     fun start() {
         stop()
         val focus = if (Build.VERSION.SDK_INT >= 26) {
@@ -61,18 +63,21 @@ internal class WarningAlarmAudio(private val context: Context) {
         }
     }
 
+    // File sirene tersedia di res/raw/emergency_siren.wav.
     /** Sirene lokal: pola naik–turun yang diulang tanpa bergantung suara bawaan perangkat. */
     private fun playLocalSiren() {
         val uri = Uri.parse("android.resource://${context.packageName}/${R.raw.emergency_siren}")
         play(uri, fallbackOnError = true)
     }
 
+    // Gunakan suara alarm bawaan; jika tidak tersedia, coba suara notifikasi.
     private fun playDefaultAlarm() {
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         if (uri != null) play(uri, fallbackOnError = false)
     }
 
+    // Siapkan audio secara asinkron dan berulang; jika gagal, coba suara bawaan bila diizinkan.
     private fun play(uri: Uri, fallbackOnError: Boolean) {
         val audio = MediaPlayer()
         player = audio
@@ -105,6 +110,7 @@ internal class WarningAlarmAudio(private val context: Context) {
         }
     }
 
+    // Hentikan pemutar dan getaran, lalu lepaskan fokus audio.
     fun stop() {
         prepared = false
         hasFocus = false

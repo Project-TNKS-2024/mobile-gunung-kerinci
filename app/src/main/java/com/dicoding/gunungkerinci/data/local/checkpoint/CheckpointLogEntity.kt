@@ -29,7 +29,8 @@ data class CheckpointLogEntity(
     @ColumnInfo(name = "checked_at") val checkedAt: Long,
     @ColumnInfo(name = "sync_status") val syncStatus: String = SyncStatus.PENDING.name,
     @ColumnInfo(name = "retry_count") val retryCount: Int = 0,
-    @ColumnInfo(name = "location_recorded_at") val locationRecordedAt: Long? = null
+    @ColumnInfo(name = "location_recorded_at") val locationRecordedAt: Long? = null,
+    @ColumnInfo(name = "qr_code_value") val qrCodeValue: String? = null
 )
 
 /**

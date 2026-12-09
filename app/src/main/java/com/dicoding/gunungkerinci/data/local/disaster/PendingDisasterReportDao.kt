@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+// Akses laporan lokal, pemilik, dan status sinkronisasinya.
 @Dao
 interface PendingDisasterReportDao {
     @Insert

@@ -31,6 +31,7 @@ internal class DisasterReportRepository(private val api: ApiService, context: Co
     private fun tokenOwner(token: String): String = "token:" + MessageDigest.getInstance("SHA-256")
         .digest(token.removePrefix("Bearer ").trim().toByteArray()).joinToString("") { "%02x".format(it) }
 
+    // Gunakan pemilik akun bila diketahui; laporan lama berlabel token dipetakan ke akun.
     suspend fun owners(token: String): List<String> {
         if (!isCurrent(token)) return emptyList()
         val owner = sessions.resolveOwner(token, api)
@@ -41,6 +42,7 @@ internal class DisasterReportRepository(private val api: ApiService, context: Co
 
     fun observeLocal(owners: List<String>) = dao.observeReports(owners)
 
+    // Salin lampiran jika ada dan simpan laporan ke Room sebelum dijadwalkan.
     suspend fun save(
         token: String, potensi: String, deskripsi: String, lokasi: String,
         location: Location, attachmentUri: Uri?, attachmentMime: String?
@@ -95,6 +97,7 @@ internal class DisasterReportRepository(private val api: ApiService, context: Co
 
     fun scheduleSync() = SyncScheduler(context).scheduleDisasterReportSync()
 
+    // Siapkan laporan lokal dan lampirannya untuk dikirim worker.
     suspend fun sendStored(token: String, report: PendingDisasterReportEntity) = submit(
         token, report.potensiBencana, report.deskripsi, report.lokasi, report.latitude, report.longitude,
         report.attachmentPath?.let { path ->
@@ -105,6 +108,7 @@ internal class DisasterReportRepository(private val api: ApiService, context: Co
         }, report.id, report.locationRecordedAt
     )
 
+    // Kirim laporan multipart ke API beserta ID dan waktu lokasi bila tersedia.
     suspend fun submit(
         token: String,
         potensiBencana: String,
@@ -140,6 +144,7 @@ internal class DisasterReportRepository(private val api: ApiService, context: Co
         }
     }
 
+    // Ambil daftar laporan milik pengguna dari server.
     suspend fun getMyReports(token: String): Result<List<DisasterReportItem>> = runCatching {
         val response = api.getMyDisasterReports(bearerOf(token))
         val body = response.body()

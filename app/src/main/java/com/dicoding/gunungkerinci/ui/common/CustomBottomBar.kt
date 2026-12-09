@@ -33,18 +33,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dicoding.gunungkerinci.R
 
-/**
- * Tab pada bottom bar custom — sama dengan repo `mobile-gunung-kerinci-vibe-coding`.
- * SOS tidak dimasukkan sebagai tujuan navigasi (belum ada fragment-nya di repo ini).
- */
+/** Pilihan pada navigasi bawah; tombol SOS ditangani melalui callback khusus. */
 enum class NavTab { BERANDA, TIKET, SOS, CHECK_POINT, AKUN }
 
 private val PrimaryBlue = Color(0xFF0169BF)
 private val BarGrey = Color(0xFF8E8E8E)
 
 /**
- * Bottom bar custom (desain disamakan dengan repo vibe-coding).
- * Klik tab SOS memanggil [onSosClick] — pemanggil yang membuka SosBottomSheet.
+ * Menampilkan navigasi bawah. Klik SOS meneruskan [onSosClick] kepada pemanggil;
+ * pemanggil membuka SosBottomSheet, dan tombol ini tidak langsung mengirim SOS.
  */
 @Composable
 fun CustomBottomBar(
@@ -116,7 +113,7 @@ fun CustomBottomBar(
     }
 }
 
-/** Tab SOS khusus: lingkaran biru (rounded penuh) + border 8dp. */
+/** Menampilkan tombol SOS khusus dan meneruskan klik melalui onClick. */
 @Composable
 private fun SosBottomNavItem(
     label: String,

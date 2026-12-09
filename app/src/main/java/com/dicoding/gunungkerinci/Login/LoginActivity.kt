@@ -1,36 +1,51 @@
 package com.dicoding.gunungkerinci.Login
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.util.Patterns
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.dicoding.gunungkerinci.BuildConfig
 import com.dicoding.gunungkerinci.MainActivity
 import com.dicoding.gunungkerinci.databinding.ActivityLoginBinding
 import com.dicoding.gunungkerinci.model.LoginRequest
 import com.dicoding.gunungkerinci.network.ApiConfig
+import com.dicoding.gunungkerinci.network.DebugNetworkConfig
 import com.dicoding.gunungkerinci.pref.UserPreference
 import kotlinx.coroutines.launch
 
 class LoginActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityLoginBinding
+    private val localNetworkPermission = "android.permission.ACCESS_LOCAL_NETWORK"
+
+    private val requestLocalNetworkPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                submitEmailLogin()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Izinkan akses jaringan lokal untuk terhubung ke backend TNKS.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityLoginBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-            //setupAction()
         binding.buttonMasuk.setOnClickListener {
-            val email = binding.emailEditText.text.toString().trim()
-            val password = binding.passwordEditText.text.toString().trim()
-
-            if (!validateInput(email, password)) return@setOnClickListener
-            login(email, password)
+            submitEmailLogin()
         }
 
         binding.buttonGoogle.setOnClickListener {
@@ -44,6 +59,24 @@ class LoginActivity : AppCompatActivity() {
         binding.buttonForgetPass.setOnClickListener {
             startActivity(Intent(this, ForgetEmailActivity::class.java))
         }
+    }
+
+    private fun submitEmailLogin() {
+        val email = binding.emailEditText.text.toString().trim()
+        val password = binding.passwordEditText.text.toString().trim()
+        if (!validateInput(email, password)) return
+
+        val usesEmulatorBackend =
+            DebugNetworkConfig.BASE_URL == DebugNetworkConfig.EMULATOR_BASE_URL
+        if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= 37 && usesEmulatorBackend &&
+            ContextCompat.checkSelfPermission(this, localNetworkPermission) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestLocalNetworkPermission.launch(localNetworkPermission)
+            return
+        }
+
+        login(email, password)
     }
 
     private fun loginWithGoogle() {

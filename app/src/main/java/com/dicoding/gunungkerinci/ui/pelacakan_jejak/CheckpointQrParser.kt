@@ -15,20 +15,11 @@ internal object CheckpointQrParser {
         val raw = rawValue?.trim().orEmpty()
         if (raw.isBlank()) return null
 
-        // Format 1: TNKS_CHECKPOINT:3
-        if (raw.startsWith(PREFIX, ignoreCase = true)) {
-            return raw.substringAfter(":")
-                .trim()
-                .toIntOrNull()
-                ?.takeIf { it > 0 }
-                ?.let(::CheckpointQrPayload)
+        val postId = when {
+            raw.startsWith(PREFIX, ignoreCase = true) ->
+                raw.substringAfter(":").trim().toIntOrNull()
+            else -> URL_REGEX.find(raw)?.groupValues?.getOrNull(1)?.toIntOrNull()
         }
-
-        // Format 2: tnks://checkpoint?post_id=5
-        URL_REGEX.find(raw)?.groupValues?.getOrNull(1)?.toIntOrNull()
-            ?.takeIf { it > 0 }
-            ?.let { return CheckpointQrPayload(it) }
-
-        return null
+        return postId?.takeIf { it > 0 }?.let(::CheckpointQrPayload)
     }
 }

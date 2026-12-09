@@ -19,5 +19,5 @@ data class CancelCheckpointData(
     @SerializedName("pendaki_id") val pendakiId: String? = null,
     @SerializedName("post") val post: CheckpointQrPost,
     /** Progress pendaki tersebut setelah pembatalan. */
-    @SerializedName("progress") val progress: CheckpointQrProgress
+    @SerializedName("progress") val progress: PhaseProgress? = null
 )

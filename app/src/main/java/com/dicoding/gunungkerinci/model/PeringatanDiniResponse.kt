@@ -3,6 +3,7 @@ package com.dicoding.gunungkerinci.model
 import com.google.gson.annotations.SerializedName
 
 /** Respons GET /api/emergency/active (peringatan dini bahaya untuk pendaki aktif). */
+// membungkus respons API
 data class PeringatanDiniResponse(
     @SerializedName("success") val success: Boolean,
     @SerializedName("message") val message: String?,
@@ -10,6 +11,7 @@ data class PeringatanDiniResponse(
     @SerializedName("errors") val errors: Any?
 )
 
+// data dari API
 data class PeringatanDiniDto(
     @SerializedName("id") val id: Int,
     @SerializedName("type") val type: String?,

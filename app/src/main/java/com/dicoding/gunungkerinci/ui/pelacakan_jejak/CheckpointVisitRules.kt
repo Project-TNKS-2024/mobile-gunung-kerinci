@@ -1,6 +1,6 @@
 package com.dicoding.gunungkerinci.ui.pelacakan_jejak
 
-import com.dicoding.gunungkerinci.model.TrackingVisitV2
+import com.dicoding.gunungkerinci.model.TrackingVisit
 
 /**
  * Aturan status dan tujuan berikutnya yang dipakai bersama oleh backend dan
@@ -21,21 +21,21 @@ internal object CheckpointVisitRules {
     private const val STATUS_SKIPPED = "skipped"
     private const val STATUS_UPCOMING = "upcoming"
 
-    fun stateOf(visit: TrackingVisitV2): CheckpointState = when (visit.status) {
+    fun stateOf(visit: TrackingVisit): CheckpointState = when (visit.status) {
         STATUS_COMPLETED -> CheckpointState.Completed
         STATUS_SKIPPED -> CheckpointState.Skipped
         STATUS_UPCOMING -> CheckpointState.Upcoming
         else -> if (visit.completed) CheckpointState.Completed else CheckpointState.Upcoming
     }
 
-    fun furthestCompletedOrder(visits: List<TrackingVisitV2>): Int? =
+    fun furthestCompletedOrder(visits: List<TrackingVisit>): Int? =
         visits.filter { it.completed }.maxOfOrNull { it.visitOrder }
 
     /**
      * Hitung ulang status + penanda tujuan setelah overlay lokal, pembatalan,
      * penolakan sinkronisasi, atau data baru dari server.
      */
-    fun apply(visits: List<TrackingVisitV2>): List<TrackingVisitV2> {
+    fun apply(visits: List<TrackingVisit>): List<TrackingVisit> {
         if (visits.isEmpty()) return visits
 
         val furthest = furthestCompletedOrder(visits)

@@ -1,7 +1,7 @@
 package com.dicoding.gunungkerinci.data.repository
 
 import com.dicoding.gunungkerinci.model.checkpointException
-import com.dicoding.gunungkerinci.model.TrackingProgressV2Data
+import com.dicoding.gunungkerinci.model.TrackingProgressData
 import com.dicoding.gunungkerinci.network.ApiService
 
 internal class TrackingProgressRepository(
@@ -37,10 +37,10 @@ internal class TrackingProgressRepository(
         saved
     }
 
-    /** Progres v2: itinerary naik–turun per pendaki. */
-    suspend fun getProgressV2(token: String, bookingId: String): Result<TrackingProgressV2Data> = runCatching {
+    /** Progres : itinerary naik–turun per pendaki. */
+    suspend fun getProgress(token: String, bookingId: String): Result<TrackingProgressData> = runCatching {
         val bearer = if (token.startsWith("Bearer ")) token else "Bearer $token"
-        val response = api.getTrackingProgressV2(bearer, bookingId)
+        val response = api.getTrackingProgress(bearer, bookingId)
         val body = response.body()
         if (response.isSuccessful && body?.success == true && body.data != null) {
             sessionStore?.saveProgress(token, bookingId, body.data)

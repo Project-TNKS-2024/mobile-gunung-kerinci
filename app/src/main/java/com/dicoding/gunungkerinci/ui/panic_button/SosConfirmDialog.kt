@@ -55,6 +55,7 @@ internal fun SosConfirmDialog(
         SeverityOption(SOS_SEVERITY_MEDIUM, "Sedang: cedera / tersesat"),
         SeverityOption(SOS_SEVERITY_HIGH, "Tinggi: mengancam jiwa")
     )
+    // Pilihan awal adalah tingkat tinggi; pengguna dapat mengubahnya sebelum konfirmasi.
     var selected by remember { mutableStateOf(SOS_SEVERITY_HIGH) }
 
     Dialog(
@@ -113,6 +114,7 @@ internal fun SosConfirmDialog(
                         Text("Batal", color = Color(0xFF667085))
                     }
                     Spacer(Modifier.size(8.dp))
+                    // Teruskan tingkat terpilih; proses dan hasil pengiriman ditangani pemanggil.
                     Button(
                         onClick = { onConfirm(selected) },
                         enabled = !isSending,

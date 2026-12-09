@@ -2,15 +2,15 @@ package com.dicoding.gunungkerinci.model
 
 import com.google.gson.annotations.SerializedName
 
-/** Respons check-in v2 (QR & manual) `POST /api/tracking/v2/checkpoint/qr` dan `/manual`. */
-data class CheckpointV2Response(
+/** Respons check-in  (QR & manual) `POST /api/tracking/checkpoint/qr` dan `/manual`. */
+data class CheckpointResponse(
     @SerializedName("success") val success: Boolean,
     @SerializedName("message") val message: String?,
-    @SerializedName("data") val data: CheckpointV2Data?,
-    @SerializedName("errors") val errors: CheckpointV2Error?
+    @SerializedName("data") val data: CheckpointData?,
+    @SerializedName("errors") val errors: CheckpointError?
 )
 
-data class CheckpointV2Data(
+data class CheckpointData(
     @SerializedName("checkpoint_log_id") val checkpointLogId: Int,
     @SerializedName("id_client_event") val clientEventId: String? = null,
     @SerializedName("pendaki_id") val pendakiId: String? = null,
@@ -29,9 +29,9 @@ data class CheckpointV2Data(
 )
 
 /** Reject a successful response belonging to a different hiker, visit or event. */
-internal fun CheckpointV2Data.requireIdentity(
+internal fun CheckpointData.requireIdentity(
     expectedPendakiId: String?, expectedPostId: Int?, expectedPhase: String, expectedEventId: String
-): CheckpointV2Data {
+): CheckpointData {
     if ((expectedPendakiId != null && pendakiId != expectedPendakiId) ||
         (expectedPostId != null && post.id != expectedPostId) || phase != expectedPhase ||
         clientEventId != expectedEventId) {
@@ -42,10 +42,17 @@ internal fun CheckpointV2Data.requireIdentity(
 }
 
 /** Kode kesalahan mesin dari backend, mis. `DESCENT_REQUIRES_SUMMIT`. */
-data class CheckpointV2Error(
+data class CheckpointError(
     @SerializedName("code") val code: String? = null,
     @SerializedName("checkpoint_log_id") val checkpointLogId: Int? = null,
     @SerializedName("checked_at") val checkedAt: String? = null,
     @SerializedName("visit_key") val visitKey: String? = null,
     @SerializedName("summit_post_id") val summitPostId: Int? = null
+)
+
+/** Pos yang dikembalikan setelah check-in atau pembatalan. */
+data class CheckpointQrPost(
+    @SerializedName("id") val id: Int,
+    @SerializedName("nama") val nama: String,
+    @SerializedName("urutan") val urutan: Int
 )

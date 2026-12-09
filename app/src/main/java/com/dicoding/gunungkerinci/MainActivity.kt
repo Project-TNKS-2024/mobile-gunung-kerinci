@@ -51,6 +51,8 @@ import com.dicoding.gunungkerinci.ui.panic_button.SosConfirmDialog
 
 class MainActivity : AppCompatActivity() {
 
+    private val sosRecovery by lazy { com.dicoding.gunungkerinci.data.sync.SosSyncRecoveryMonitor(applicationContext) }
+
     private lateinit var binding: ActivityMainBinding
     private var selectedTab by mutableStateOf(NavTab.BERANDA)
     private var pendingSosSeverity: String? = null
@@ -106,12 +108,18 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        sosRecovery.start()
         if (!WarningMonitoring.running.value) startWarningMonitoring()
         if (!UserPreference(this).getToken().isNullOrBlank()) {
             TicketReminderScheduler.schedule(this)
             SyncScheduler(applicationContext).scheduleDisasterReportSync()
             disasterReportViewModel.observeReports(UserPreference(this).getToken().orEmpty())
         }
+    }
+
+    override fun onStop() {
+        sosRecovery.stop()
+        super.onStop()
     }
 
     private fun handleWarningIntent(intent: Intent) {
@@ -135,6 +143,7 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    // Hubungkan ViewModel SOS dengan API, antrean lokal, sesi, dan penjadwal sinkronisasi.
     private val panicButtonViewModel: PanicButtonViewModel by viewModels {
         val api = ApiConfig.getApiService(applicationContext)
         PanicButtonViewModelFactory(
@@ -154,6 +163,7 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    // Lanjutkan persiapan SOS jika izin lokasi diberikan; jika ditolak, tampilkan pesan.
     private val sosPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
@@ -212,6 +222,7 @@ class MainActivity : AppCompatActivity() {
                             NavTab.SOS -> Unit
                         }
                     },
+                    // Buka menu SOS sambil memuat status aktif dan pilihan kontak.
                     onSosClick = {
                         showSosSheet = true
                         panicButtonViewModel.clearMessages()
@@ -222,6 +233,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 )
 
+                // Pilihan sheet membuka chat, laporan, konfirmasi SOS, atau tautan kontak.
                 if (showSosSheet) {
                     SosBottomSheet(
                         uiState = panicState,
@@ -243,6 +255,7 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
 
+                // Setelah pengguna memilih tingkat dan mengonfirmasi, periksa izin lokasi.
                 if (showSosDialog) {
                     SosConfirmDialog(
                         isSending = panicState.isSending || panicState.isPreparingLocation,
@@ -355,6 +368,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Cegah proses ganda dan minta izin lokasi jika belum ada.
     private fun kirimSos(severity: String) {
         if (panicButtonViewModel.uiState.value.isSending || panicButtonViewModel.uiState.value.isPreparingLocation || pendingSosSeverity != null) return
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
@@ -377,6 +391,7 @@ class MainActivity : AppCompatActivity() {
 
     // SOS: cari lokasi BARU dulu (batas 8 detik). Kalau GPS mati atau sinyal tak dapat,
     // cariSekarang() sendiri memakai catatan lokasi terakhir yang masih segar.
+    // Teruskan hasil pencarian lokasi ke ViewModel untuk melanjutkan proses SOS.
     private fun doSendSos(severity: String) {
         panicButtonViewModel.prepareAndSendSos(UserPreference(this).getToken().orEmpty(), severity) {
             kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
@@ -387,6 +402,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Buka tautan kontak dengan aplikasi yang tersedia di perangkat.
     private fun openLink(link: String) {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
             .onFailure { Toast.makeText(this, "Tidak bisa membuka tautan", Toast.LENGTH_SHORT).show() }

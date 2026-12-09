@@ -36,19 +36,23 @@ internal class SosChatViewModel(
     private var sosId: Int? = null
     private var ownerKey: String? = null
     private var ikutiJob: Job? = null
+    private var isRefreshing = false
     private val messagesMutex = Mutex()
 
+    // Periksa sesi dan pesan berkala selama coroutine layar aktif.
     suspend fun pollMessages(token: String) {
         start(token)
         while (currentCoroutineContext().isActive) {
             delay(3_000L)
-            if (!_uiState.value.isLoading && !_uiState.value.isSending) start(token)
+            if (!isRefreshing && !_uiState.value.isSending) start(token, silent = true)
         }
     }
 
-    fun start(token: String) {
-        if (_uiState.value.isLoading) return
-        _uiState.update { it.copy(isLoading = true) }
+    // Pulihkan sesi akun dari cache lalu periksa status SOS ke server.
+    fun start(token: String, silent: Boolean = false) {
+        if (isRefreshing) return
+        isRefreshing = true
+        if (!silent) _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
             try {
                 val owner = sosRepository.resolveOwner(token)
@@ -63,7 +67,7 @@ internal class SosChatViewModel(
                     ikutiJob?.cancel()
                     sosId = null
                     ownerKey = owner
-                    _uiState.value = SosChatUiState(isLoading = true)
+                    _uiState.value = SosChatUiState(isLoading = !silent)
                 }
                 val cached = sosRepository.cachedActive(token)
                 if (sosId == null && cached != null) {
@@ -100,11 +104,13 @@ internal class SosChatViewModel(
             } catch (error: Exception) {
                 if (sosRepository.isCurrentSession(token)) _uiState.update { it.copy(isSosActive = false, errorMessage = error.message ?: "Proses gagal.") }
             } finally {
-                _uiState.update { it.copy(isLoading = false) }
+                isRefreshing = false
+                if (!silent) _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
 
+    // Hubungkan sesi dengan riwayat dan antrean pesan milik akun yang sesuai.
     private fun bindSession(token: String, owner: String, id: Int) {
         if (sosId == id && ownerKey == owner && ikutiJob?.isActive == true) return
         ikutiJob?.cancel()
@@ -128,6 +134,7 @@ internal class SosChatViewModel(
 
     fun refresh(token: String) = start(token)
 
+    // Kirim teks pada sesi yang cocok; kegagalan jaringan dapat masuk antrean.
     fun sendText(token: String, text: String) {
         if (_uiState.value.isSending || text.isBlank()) return
         val id = sosId
@@ -152,6 +159,7 @@ internal class SosChatViewModel(
         }
     }
 
+    // Siapkan dan kirim gambar untuk sesi yang sesuai.
     fun sendImage(token: String, imageFile: File? = null, caption: String? = null, prepareImage: (suspend () -> File)? = null) {
         if (_uiState.value.isSending) return
         val id = sosId
@@ -192,6 +200,7 @@ internal class SosChatViewModel(
             }
     }
 
+    // Hanya kegagalan jaringan yang dicoba disimpan untuk dikirim ulang.
     private suspend fun antreJikaOffline(token: String, owner: String, error: Throwable, id: Int,
         type: String, content: String?, imagePath: String?) {
         if (error is CancellationException) throw error

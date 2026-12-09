@@ -11,6 +11,7 @@ internal data class PeringatanDini(
     val createdAt: String
 )
 
+// Menyimpan keadaan layar
 internal data class PeringatanDiniUiState(
     val isLoadingWarnings: Boolean = false,
     val hasLoadedWarnings: Boolean = false,

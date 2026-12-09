@@ -26,6 +26,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import com.dicoding.gunungkerinci.network.ApiConfig
+import com.dicoding.gunungkerinci.network.DebugNetworkConfig
 import com.dicoding.gunungkerinci.pref.UserPreference
 import android.os.Build
 import android.text.Html
@@ -72,6 +73,7 @@ class HomeFragment : Fragment() {
     private var greetingJob: Job? = null
     private var cardData: BerandaData? = null
 
+    // Viewmodel menggunakan 2 repository: 1. peringatan dan cache & 2. untuk lokasi
     private val peringatanDiniViewModel: PeringatanDiniViewModel by viewModels {
         PeringatanDiniViewModelFactory(
             PeringatanDiniRepository(
@@ -115,7 +117,7 @@ class HomeFragment : Fragment() {
         return binding.root
     }
 
-    // Peringatan dini: overlay Compose + polling selama layar terlihat
+    // Tampilan peringatan dini overlay, membaca keadaan viewmodel, beserta tindakan
     private fun setupPeringatanDiniOverlay() {
         binding.composePeringatan.apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
@@ -134,7 +136,7 @@ class HomeFragment : Fragment() {
         }
     }
 
-    // Update lokasi manual dari tombol di popup peringatan dini
+    // tombol pembaruan lokasi, cek izin lokasi, kalau belum, aplikasi meminta izin ke pengguna
     private fun onUpdateLocationClick() {
         val ctx = requireContext()
         val fine = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) ==
@@ -150,7 +152,7 @@ class HomeFragment : Fragment() {
         }
     }
 
-    // Minta lokasi baru dari GPS, bukan cuma baca catatan lama (lihat LokasiProvider)
+    // ketika onUpdateLocationClick() di tekan, lakukan fungsi ini: memeriksa GPS, meminta ke LokasiProvider, meneruskan koordinat ke ViewModel
     private fun doUpdateLastLocation() {
         val ctx = requireContext()
         if (!LokasiProvider.gpsAktif(ctx)) {
@@ -177,6 +179,7 @@ class HomeFragment : Fragment() {
         }
     }
 
+    // polling (15 detik) secara berkala untuk memanggil ViewModel.load() saat keadaan STARTED
     private fun startWarningPolling() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -189,6 +192,7 @@ class HomeFragment : Fragment() {
         }
     }
 
+    // setelah tampilan dibuat, fungsi ini memulai polling (startWarningPolling())
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val warningHandle = findNavController().getBackStackEntry(R.id.navigation_beranda).savedStateHandle
@@ -264,7 +268,7 @@ class HomeFragment : Fragment() {
 
                         val imageUrl =
                             if (destinasi.gambarDestinasi.isNotEmpty()) {
-                                "https://tnks.satriabahari.my.id/${destinasi.gambarDestinasi[0].src}"
+                                "${DebugNetworkConfig.BASE_URL}${destinasi.gambarDestinasi[0].src.trimStart('/')}"
                             } else {
                                 ""
                             }
@@ -336,7 +340,7 @@ class HomeFragment : Fragment() {
     } */
 
     private fun setupMenu() {
-        // Menu Berkas (6 item) sekarang Compose — sama seperti repo vibe-coding
+        // Menu Berkas (6 item) sekarang Compose
         binding.composeViewBerkasMenu.apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {

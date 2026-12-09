@@ -11,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
 import com.dicoding.gunungkerinci.network.ApiConfig
+import com.dicoding.gunungkerinci.network.DebugNetworkConfig
 import kotlinx.coroutines.launch
 import android.view.ViewGroup
 
@@ -152,7 +153,7 @@ class DeskWisataActivity : AppCompatActivity() {
                     val imageUrls =
                         destinasi.gambarDestinasi.map {
 
-                            "https://tnks.satriabahari.my.id/${it.src}"
+                            "${DebugNetworkConfig.BASE_URL}${it.src.trimStart('/')}"
 
                         }
 

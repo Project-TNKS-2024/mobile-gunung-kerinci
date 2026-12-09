@@ -12,7 +12,7 @@ import java.io.OutputStream
 internal fun simpanGambarKecil(input: InputStream, output: OutputStream): Boolean {
     val isi = input.readBytes()
 
-    // Baca ukuran aslinya dulu supaya tidak perlu memuat gambar penuh ke memori.
+    // Baca ukuran sebelum decode bitmap; isi file sudah dibaca ke memori di atas.
     val ukuran = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(isi, 0, isi.size, ukuran)
     if (ukuran.outWidth <= 0 || ukuran.outHeight <= 0) return false

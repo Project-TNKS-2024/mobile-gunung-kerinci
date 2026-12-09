@@ -2,7 +2,7 @@ package com.dicoding.gunungkerinci.data.repository
 
 import android.content.Context
 import com.dicoding.gunungkerinci.model.MyTiketItem
-import com.dicoding.gunungkerinci.model.TrackingProgressV2Data
+import com.dicoding.gunungkerinci.model.TrackingProgressData
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.lang.reflect.Type
@@ -23,10 +23,10 @@ internal class CheckpointSessionStore(context: Context) {
     fun saveIdentity(token: String, data: IdentitasSaya) = save(token, "identity", data)
     fun readIdentity(token: String): IdentitasSaya? = read(token, "identity", IdentitasSaya::class.java)
 
-    fun saveProgress(token: String, bookingId: String, data: TrackingProgressV2Data) =
+    fun saveProgress(token: String, bookingId: String, data: TrackingProgressData) =
         save(token, "progress_$bookingId", data)
-    fun readProgress(token: String, bookingId: String): TrackingProgressV2Data? =
-        read(token, "progress_$bookingId", TrackingProgressV2Data::class.java)
+    fun readProgress(token: String, bookingId: String): TrackingProgressData? =
+        read(token, "progress_$bookingId", TrackingProgressData::class.java)
 
     private fun key(token: String, name: String): String {
         val fingerprint = MessageDigest.getInstance("SHA-256")

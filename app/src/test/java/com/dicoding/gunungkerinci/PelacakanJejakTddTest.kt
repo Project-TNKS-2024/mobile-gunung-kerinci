@@ -51,7 +51,7 @@ class PelacakanJejakTddTest {
         ))
         assertEquals(listOf("naik:1", "naik:2", "naik:3", "turun:2", "turun:1"), visits.map { it.visitKey })
         assertEquals(1, visits.count { it.isSummit })
-        val awal = TrackingVisitUiMapper.project(hikerV2("p1", "Budi").copy(visits = visits), emptyList())
+        val awal = TrackingVisitUiMapper.project(hiker("p1", "Budi").copy(visits = visits), emptyList())
         val uiAwal = TrackingVisitUiMapper.toCheckpointUi(awal.visits, awal.nextVisitKey, listOf(awal))
         assertEquals("naik:1", uiAwal.single { it.isNext }.visitKey)
         assertTrue(uiAwal.filter { it.phase == "turun" }.all { it.state == CheckpointState.Upcoming })
@@ -80,9 +80,9 @@ class PelacakanJejakTddTest {
         assertFalse(repository.hasCheckedIn("booking-1", "pendaki-1", 5, "naik"))
         assertFalse(repository.hasCheckedIn("booking-1", "pendaki-1", 4, "turun"))
 
-        val data = CheckpointV2Data(checkpointLogId = 15, clientEventId = "event-1", pendakiId = "pendaki-1",
+        val data = CheckpointData(checkpointLogId = 15, clientEventId = "event-1", pendakiId = "pendaki-1",
             phase = "naik", post = CheckpointQrPost(4, "Pos 4", 4), visitKey = "naik:4")
-        val sukses = Response.success(CheckpointV2Response(true, null, data, null))
+        val sukses = Response.success(CheckpointResponse(true, null, data, null))
         assertSame(data, data.requireIdentity("pendaki-1", 4, "naik", "event-1"))
         assertTrue(runCatching { data.requireIdentity("pendaki-tiket-lain", 4, "naik", "event-1") }
             .exceptionOrNull() is CheckpointApiException)
@@ -93,18 +93,18 @@ class PelacakanJejakTddTest {
         assertEquals(CheckpointSyncResult.Sent(15), classifyCheckpointResponse(duplicateResponse("naik:4"), log, "event-1"))
         assertEquals(CheckpointSyncResult.Rejected, classifyCheckpointResponse(duplicateResponse("turun:4"), log, "event-1"))
         assertEquals(CheckpointSyncResult.Rejected, classifyCheckpointResponse(
-            Response.success(CheckpointV2Response(true, null, data.copy(pendakiId = "pendaki-2"), null)), log, "event-1"))
+            Response.success(CheckpointResponse(true, null, data.copy(pendakiId = "pendaki-2"), null)), log, "event-1"))
         assertEquals(CheckpointSyncResult.Rejected, classifyCheckpointResponse(
-            Response.error<CheckpointV2Response>(403, "{}".toResponseBody("application/json".toMediaType())), log, "event-1"))
+            Response.error<CheckpointResponse>(403, "{}".toResponseBody("application/json".toMediaType())), log, "event-1"))
     }
 
     @Test
     fun `TDD-A06 - kehadiran server dan antrean lokal hanya berlaku pada pos dan fase yang sesuai`() {
         val visits = TrackingVisitUiMapper.fromPosts(listOf(post(1, "Pos 1", 1), post(4, "Puncak", 2).copy(isSummit = true)))
         val hikers = listOf(
-            hikerV2("anggota-1", "Ani"),
-            hikerV2("anggota-2", "Budi").copy(visits = visits.map { it.copy(completed = it.visitKey == "naik:4") }),
-            hikerV2("anggota-3", "Cici")
+            hiker("anggota-1", "Ani"),
+            hiker("anggota-2", "Budi").copy(visits = visits.map { it.copy(completed = it.visitKey == "naik:4") }),
+            hiker("anggota-3", "Cici")
         )
         val marks = listOf(LocalMemberMark(postId = 4, pendakiId = "anggota-1", pending = true, phase = "naik"))
         val members = TrackingProgressUiMapper.toMembers(hikers, 4, "naik", marks)
@@ -131,12 +131,12 @@ class PelacakanJejakTddTest {
         assertEquals(16, repository.getServerLogId("booking-1", "pendaki-1", 4, "turun"))
         val visits = TrackingVisitUiMapper.fromPosts(listOf(post(4, "Pos 4", 1), post(5, "Puncak", 2).copy(isSummit = true)))
         val remaining = listOfNotNull(repository.getCheckpointLog("booking-1", "pendaki-1", 4, "turun"))
-        val projected = TrackingVisitUiMapper.project(hikerV2("pendaki-1", "Budi").copy(visits = visits), remaining)
+        val projected = TrackingVisitUiMapper.project(hiker("pendaki-1", "Budi").copy(visits = visits), remaining)
         assertFalse(projected.visits.single { it.visitKey == "naik:4" }.completed)
         assertTrue(projected.visits.single { it.visitKey == "turun:4" }.completed)
     }
 
-    private fun duplicateResponse(visitKey: String) = Response.error<CheckpointV2Response>(409,
+    private fun duplicateResponse(visitKey: String) = Response.error<CheckpointResponse>(409,
         """{"success":false,"errors":{"code":"CHECKPOINT_ALREADY_RECORDED","visit_key":"$visitKey","checkpoint_log_id":15}}"""
             .toResponseBody("application/json".toMediaType()))
 
@@ -150,7 +150,7 @@ class PelacakanJejakTddTest {
         radiusMeter = null
     )
 
-    private fun hikerV2(id: String, nama: String) = TrackingProgressV2Hiker(
+    private fun hiker(id: String, nama: String) = TrackingProgressHiker(
         pendakiId = id,
         nama = nama,
         isLeader = false,

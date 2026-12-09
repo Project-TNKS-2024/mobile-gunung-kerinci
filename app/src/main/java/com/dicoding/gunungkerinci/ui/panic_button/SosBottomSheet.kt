@@ -51,6 +51,7 @@ internal fun SosBottomSheet(
     onSosTrigger: () -> Unit,
     onOpenLink: (String) -> Unit
 ) {
+    // Menu meneruskan pilihan pengguna ke callback; status berasal dari ViewModel.
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -69,7 +70,7 @@ internal fun SosBottomSheet(
             if (uiState.isLoadingActive) ProcessIndicator(if (uiState.activeSos == null) "Memuat status SOS…" else "Memperbarui…")
             uiState.activeError?.let { Text(it) }
             uiState.activeSos?.let { Text("SOS aktif di server") }
-            if (uiState.queuedOffline) Text("◷ SOS tersimpan di perangkat, menunggu koneksi")
+            uiState.deliveryMessage?.let { Text(it) }
 
             SosMenuItem(
                 iconRes = R.drawable.ic_messaging,

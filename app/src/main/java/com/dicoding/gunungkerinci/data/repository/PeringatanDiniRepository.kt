@@ -14,6 +14,7 @@ internal class PeringatanDiniRepository(
     private val dao: PeringatanDiniDao? = null
 ) {
 
+    // menyiapkan token, memanggil api, memeriksa response, lalu mengembalikan daftar peringatan atau kesalahan.
     suspend fun getActiveWarnings(token: String): Result<List<PeringatanDini>> = runCatching {
         val bearer = if (token.startsWith("Bearer ")) token else "Bearer $token"
         val response = api.getActivePeringatanDini(bearer)
@@ -32,7 +33,7 @@ internal class PeringatanDiniRepository(
         }
     }
 
-    // Isi cache, hanya dikembalikan kalau pemiliknya sama dengan ownerKey.
+    // membaca peringatan dari cache, hanya dikembalikan kalau pemiliknya sama dengan ownerKey atau pengguna saat ini.
     suspend fun cachedFor(ownerKey: String): List<PeringatanDini> {
         if (ownerKey.isBlank()) return emptyList()
         val store = dao ?: return emptyList()
@@ -41,7 +42,7 @@ internal class PeringatanDiniRepository(
         return store.getAll().map { it.toWarning() }
     }
 
-    // Waktu sinkron terakhir cache, kalau memang milik ownerKey.
+    // membaca waktu terakhir cache diperbarui kalau memang milik ownerKey atau pengguna saat ini.
     suspend fun cachedAt(ownerKey: String): Long? {
         if (ownerKey.isBlank()) return null
         val store = dao ?: return null
@@ -49,7 +50,7 @@ internal class PeringatanDiniRepository(
         return if (meta.ownerKey == ownerKey) meta.lastSyncEpochMillis else null
     }
 
-    // Ganti isi cache dengan data terbaru, sekaligus catat pemilik & waktu sync.
+    // mengganti isi cache dengan data terbaru, sekaligus catat pemilik & waktu sync.
     suspend fun save(ownerKey: String, warnings: List<PeringatanDini>, atEpochMillis: Long) {
         if (ownerKey.isBlank()) return
         val store = dao ?: return
@@ -61,6 +62,7 @@ internal class PeringatanDiniRepository(
     }
 }
 
+// (konversi) mengubah bentuk data dari API atau Room menjadi model yang bisa di pakai fitur.
 private fun PeringatanDiniDto.toWarning() = PeringatanDini(
     id = id,
     type = type,

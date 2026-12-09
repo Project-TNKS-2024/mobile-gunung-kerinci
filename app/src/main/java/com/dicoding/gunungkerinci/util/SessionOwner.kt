@@ -2,8 +2,8 @@ package com.dicoding.gunungkerinci.util
 
 import android.content.Context
 
-// Penanda pemilik cache peringatan dini. id_user tidak disimpan lokal, jadi pakai
-// email (ditulis saat login), atau token sebagai cadangan.
+// Mengambil email pengguna sebagai penanda pemilik cache peringatan dini.
+// Jika email kosong, gunakan token sebagai penanda cadangan.
 internal object SessionOwner {
     private const val PREF_AUTH = "auth"
     private const val KEY_EMAIL = "email"

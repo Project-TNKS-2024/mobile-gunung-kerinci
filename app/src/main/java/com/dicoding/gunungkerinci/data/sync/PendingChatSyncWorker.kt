@@ -16,6 +16,7 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 
+// Kirim antrean chat setelah memeriksa akun dan sesi SOS di server.
 class PendingChatSyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val token = UserPreference(applicationContext).getToken().orEmpty()
@@ -60,6 +61,7 @@ class PendingChatSyncWorker(appContext: Context, params: WorkerParameters) : Cor
         return if (retry) Result.retry() else Result.success()
     }
 
+    // Bedakan pesan diterima, perlu dicoba lagi, atau ditolak beserta alasannya.
     private suspend fun send(api: ApiService, token: String, chat: PendingChatEntity): Outcome {
         return try {
             val text = "text/plain".toMediaType()

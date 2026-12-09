@@ -7,7 +7,7 @@ Implementasi 18 Oktober 2026. Tidak ditemukan AGENTS.md pada direktori proyek, d
 - Daftar pos menampilkan indikator lokal saat pertama dimuat. Refresh mempertahankan timeline dan menampilkan “Memperbarui…”. Progres dan kegagalan refresh tampil tanpa menghapus konten yang valid.
 - Check-in manual menampilkan spinner “Mencatat…” dalam tombol dengan lebar tetap. QR dan manual saling mencegah request bersamaan.
 - Identitas anggota yang sedang diproses disimpan untuk indikator per baris, sementara serialisasi perubahan kehadiran tetap berlaku.
-- Status checkpoint pending pada mapper v2 yang sudah ada dipertahankan; baris anggota memakai “Menunggu sinkronisasi”. Antrean lokal tidak diberi spinner permanen.
+- Status checkpoint pending pada mapper kunjungan yang sudah ada dipertahankan; baris anggota memakai “Menunggu sinkronisasi”. Antrean lokal tidak diberi spinner permanen.
 - Flag proses dilepas melalui finally, termasuk saat coroutine dibatalkan atau operasi penyimpanan gagal.
 
 ## Peringatan Dini

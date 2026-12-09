@@ -5,7 +5,7 @@ import androidx.room.ColumnInfo
 import androidx.room.PrimaryKey
 import com.dicoding.gunungkerinci.data.local.sync.SyncStatus
 
-/** SOS yang menunggu dikirim ke server. */
+/** Catatan SOS lokal beserta status pengirimannya ke server. */
 @Entity(tableName = "pending_sos")
 data class PendingSosEntity(
     @PrimaryKey val id: String,

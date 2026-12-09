@@ -6,9 +6,8 @@ import com.dicoding.gunungkerinci.model.BookingDetailResponse
 import com.dicoding.gunungkerinci.model.CancelBookingResponse
 import com.dicoding.gunungkerinci.model.CancelCheckpointResponse
 import com.dicoding.gunungkerinci.model.CheckpointQrRequest
-import com.dicoding.gunungkerinci.model.CheckpointQrResponse
-import com.dicoding.gunungkerinci.model.CheckpointV2Response
-import com.dicoding.gunungkerinci.model.TrackingProgressV2Response
+import com.dicoding.gunungkerinci.model.CheckpointResponse
+import com.dicoding.gunungkerinci.model.TrackingProgressResponse
 import com.dicoding.gunungkerinci.model.CountryResponse
 import com.dicoding.gunungkerinci.model.CreateBookingRequest
 import com.dicoding.gunungkerinci.model.CreateBookingResponse
@@ -27,7 +26,6 @@ import com.dicoding.gunungkerinci.model.KecamatanResponse
 import com.dicoding.gunungkerinci.model.LoginRequest
 import com.dicoding.gunungkerinci.model.LoginResponse
 import com.dicoding.gunungkerinci.model.ManualCheckInRequest
-import com.dicoding.gunungkerinci.model.ManualCheckInResponse
 import com.dicoding.gunungkerinci.model.MyPositionResponse
 import com.dicoding.gunungkerinci.model.MyTiketResponse
 import com.dicoding.gunungkerinci.model.PaketTiketResponse
@@ -59,7 +57,6 @@ import com.dicoding.gunungkerinci.model.TrackingBatchRequest
 import com.dicoding.gunungkerinci.model.TrackingGpsData
 import com.dicoding.gunungkerinci.model.TrackingPointRequest
 import com.dicoding.gunungkerinci.model.TrackingPostResponse
-import com.dicoding.gunungkerinci.model.TrackingProgressResponse
 import com.dicoding.gunungkerinci.model.UploadPaymentResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -76,7 +73,7 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface ApiService {
-    @POST("api/tracking/v2/member-note")
+    @POST("api/tracking/member-note")
     @Headers("Accept: application/json")
     suspend fun saveCheckpointMemberNote(
         @Header("Authorization") token: String,
@@ -251,37 +248,6 @@ interface ApiService {
         @Path("id") id: Int
     ): Response<DetailDestinasiResponse>
 
-    @POST("api/tracking/checkpoint/qr")
-    @Headers(
-        "Accept: application/json"
-    )
-    suspend fun checkInQr(
-        @Header("Authorization") token: String,
-        @Body request: CheckpointQrRequest
-    ): Response<CheckpointQrResponse>
-
-    /**
-     * Batalkan kehadiran pada satu pos.
-     * Server mengizinkan pendaki membatalkan miliknya sendiri, atau ketua tim
-     * membatalkan milik anggota pada booking yang sama.
-     */
-    @DELETE("api/tracking/checkpoint/{checkpointLogId}")
-    @Headers("Accept: application/json")
-    suspend fun cancelCheckpoint(
-        @Header("Authorization") token: String,
-        @Path("checkpointLogId") checkpointLogId: Int
-    ): Response<CancelCheckpointResponse>
-
-    @POST("api/tracking/checkpoint/manual")
-    @Headers(
-        "Accept: application/json",
-        "Content-Type: application/json"
-    )
-    suspend fun checkInManual(
-        @Header("Authorization") token: String,
-        @Body request: ManualCheckInRequest
-    ): Response<ManualCheckInResponse>
-
     @POST("api/tracking/checkpoint/gps")
     @Headers(
         "Accept: application/json",
@@ -318,6 +284,13 @@ interface ApiService {
         @Header("Authorization") token: String
     ): Response<MyPositionResponse>
 
+    @GET("api/tracking/posts/{gate_id}")
+    @Headers("Accept: application/json")
+    suspend fun getTrackingPosts(
+        @Header("Authorization") token: String,
+        @Path("gate_id") gateId: Int
+    ): Response<TrackingPostResponse>
+
     @GET("api/tracking/progress/{booking_id}")
     @Headers("Accept: application/json")
     suspend fun getTrackingProgress(
@@ -325,37 +298,23 @@ interface ApiService {
         @Path("booking_id") bookingId: String
     ): Response<TrackingProgressResponse>
 
-    @GET("api/tracking/v2/posts/{gate_id}")
-    @Headers("Accept: application/json")
-    suspend fun getTrackingPosts(
-        @Header("Authorization") token: String,
-        @Path("gate_id") gateId: Int
-    ): Response<TrackingPostResponse>
-
-    @GET("api/tracking/v2/progress/{booking_id}")
-    @Headers("Accept: application/json")
-    suspend fun getTrackingProgressV2(
-        @Header("Authorization") token: String,
-        @Path("booking_id") bookingId: String
-    ): Response<TrackingProgressV2Response>
-
-    @POST("api/tracking/v2/checkpoint/qr")
+    @POST("api/tracking/checkpoint/qr")
     @Headers("Accept: application/json", "Content-Type: application/json")
-    suspend fun checkInQrV2(
+    suspend fun checkInQr(
         @Header("Authorization") token: String,
         @Body request: CheckpointQrRequest
-    ): Response<CheckpointV2Response>
+    ): Response<CheckpointResponse>
 
-    @POST("api/tracking/v2/checkpoint/manual")
+    @POST("api/tracking/checkpoint/manual")
     @Headers("Accept: application/json", "Content-Type: application/json")
-    suspend fun checkInManualV2(
+    suspend fun checkInManual(
         @Header("Authorization") token: String,
         @Body request: ManualCheckInRequest
-    ): Response<CheckpointV2Response>
+    ): Response<CheckpointResponse>
 
-    @DELETE("api/tracking/v2/checkpoint/{checkpointLogId}")
+    @DELETE("api/tracking/checkpoint/{checkpointLogId}")
     @Headers("Accept: application/json")
-    suspend fun cancelCheckpointV2(
+    suspend fun cancelCheckpoint(
         @Header("Authorization") token: String,
         @Path("checkpointLogId") checkpointLogId: Int
     ): Response<CancelCheckpointResponse>
@@ -376,6 +335,7 @@ interface ApiService {
 
     // ================= SOS / PANIC BUTTON =================
 
+    // Endpoint SOS: pemicu dan status aktif menggunakan token akun.
     @POST("api/sos/trigger")
     @Headers("Accept: application/json")
     suspend fun triggerSos(
@@ -389,6 +349,7 @@ interface ApiService {
         @Header("Authorization") token: String
     ): Response<SosActiveResponse>
 
+    // Pesan chat mendukung teks dan lampiran gambar multipart.
     @Multipart
     @POST("api/sos/chat/{sos_id}/send")
     @Headers("Accept: application/json")
@@ -414,6 +375,7 @@ interface ApiService {
         @Header("Authorization") token: String
     ): Response<SosCallOptionsResponse>
 
+    // Laporan bencana dikirim terpisah dari pemicu SOS.
     @Multipart
     @POST("api/sos/disaster-report")
     @Headers("Accept: application/json")

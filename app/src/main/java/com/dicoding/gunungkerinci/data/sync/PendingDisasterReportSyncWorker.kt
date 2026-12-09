@@ -12,6 +12,7 @@ import retrofit2.HttpException
 import java.io.File
 import java.io.IOException
 
+// Kirim laporan lokal akun saat ini dan simpan status hasilnya.
 class PendingDisasterReportSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val token = UserPreference(applicationContext).getToken().orEmpty()

@@ -1,7 +1,7 @@
 package com.dicoding.gunungkerinci.data.sync
 
 import com.dicoding.gunungkerinci.data.local.checkpoint.CheckpointLogEntity
-import com.dicoding.gunungkerinci.model.CheckpointV2Response
+import com.dicoding.gunungkerinci.model.CheckpointResponse
 import com.dicoding.gunungkerinci.model.checkpointException
 import retrofit2.Response
 
@@ -14,7 +14,7 @@ internal sealed interface CheckpointSyncResult {
 
 /** A successful HTTP status alone does not confirm that this event was recorded. */
 internal fun classifyCheckpointResponse(
-    response: Response<CheckpointV2Response>,
+    response: Response<CheckpointResponse>,
     log: CheckpointLogEntity,
     eventId: String
 ): CheckpointSyncResult {

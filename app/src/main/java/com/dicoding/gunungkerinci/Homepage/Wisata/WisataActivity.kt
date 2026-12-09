@@ -9,6 +9,7 @@ import android.os.Build
 import android.text.Html
 import androidx.lifecycle.lifecycleScope
 import com.dicoding.gunungkerinci.network.ApiConfig
+import com.dicoding.gunungkerinci.network.DebugNetworkConfig
 import kotlinx.coroutines.launch
 
 class WisataActivity : AppCompatActivity() {
@@ -61,7 +62,7 @@ class WisataActivity : AppCompatActivity() {
                     result?.data?.forEach { destinasi ->
                         val imageUrl =
                             if (destinasi.gambarDestinasi.isNotEmpty()) {
-                                "https://tnks.satriabahari.my.id/${destinasi.gambarDestinasi[0].src}"
+                                "${DebugNetworkConfig.BASE_URL}${destinasi.gambarDestinasi[0].src.trimStart('/')}"
                             } else {
                                 ""
                             }

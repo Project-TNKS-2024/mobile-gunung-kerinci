@@ -6,31 +6,39 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <!-- Deklarasi akses lokasi perkiraan dan akurat untuk fitur lokasi. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Deklarasi izin untuk menampilkan notifikasi, termasuk peringatan bahaya. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Deklarasi layanan foreground beserta jenis pemantauan dan pemutaran suara. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Deklarasi getaran dan wake lock untuk mendukung alarm. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Deklarasi akses internet untuk komunikasi dengan server. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <application
+        android:name=".GunungKerinciApp"
         android:allowBackup="true"
         android:usesCleartextTraffic="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/lambang_tnks"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@drawable/lambang_tnks"
         android:supportsRtl="true"
         android:theme="@style/Theme.GunungKerinci"
         tools:targetApi="31">
+        <!-- Daftarkan layanan pemantauan peringatan dini dan pemutaran alarm. -->
         <service
             android:name=".ui.peringatan_dini.WarningMonitoringService"
             android:exported="false"

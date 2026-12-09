@@ -18,6 +18,7 @@ internal class PeringatanDiniViewModel(
     private val trackingGpsRepository: TrackingGpsRepository? = null
 ) : ViewModel() {
 
+    // menyimpan dan menyediakan keadaan layar: peringatan aktif, status memuat, pesan kesalahan, dll.
     private val _uiState = MutableStateFlow(PeringatanDiniUiState())
     val uiState: StateFlow<PeringatanDiniUiState> = _uiState.asStateFlow()
 
@@ -25,8 +26,7 @@ internal class PeringatanDiniViewModel(
     private var lastAutoShownWarningId: Int? = null
     private var openWhenLoaded = false
 
-    // Ambil peringatan aktif. Dipanggil saat layar tampil dan saat polling.
-    // ownerKey = pemilik cache; "" berarti cache tidak dipakai.
+    // Ambil peringatan aktif. Dipanggil saat layar tampil dan saat polling. membaca cache jika di perlukan, meminta peringatan terbaru melalui repository, lalu memperbarui keadaan layar.
     fun load(token: String, ownerKey: String = "") {
         if (_uiState.value.isLoadingWarnings) return
         _uiState.update { it.copy(isLoadingWarnings = true) }
@@ -93,7 +93,7 @@ internal class PeringatanDiniViewModel(
         }
     }
 
-    // Pembaruan lokasi manual dari tombol di popup peringatan
+    // fungsi yang menerima Pembaruan lokasi manual dari tombol di popup peringatan
     fun updateLastLocation(
         token: String,
         latitude: Double,
@@ -132,7 +132,7 @@ internal class PeringatanDiniViewModel(
         }
     }
 
-    // Posisi terakhir dari server (gk_tracking)
+    // fungsi yang menerima Posisi terakhir dari server (gk_tracking)
     private fun fetchLastPosition(token: String) {
         val repo = trackingGpsRepository ?: return
         viewModelScope.launch {
@@ -165,19 +165,20 @@ internal class PeringatanDiniViewModel(
     }
 
     // Buka popup peringatan dini
+    fun openPopup() {
+        openWhenLoaded = _uiState.value.activeWarning == null
+        _uiState.update { it.copy(popupVisible = true) }
+    }
+
     fun openNotificationWarning(warning: PeringatanDini?) {
         if (warning != null) {
             _uiState.update { it.copy(activeWarning = warning, popupVisible = true) }
             openWhenLoaded = false
         } else openPopup()
     }
-
-    fun openPopup() {
-        openWhenLoaded = _uiState.value.activeWarning == null
-        _uiState.update { it.copy(popupVisible = true) }
-    }
 }
 
+// Membuat ViedModel dan memberikan repository yang dibutuhkan.
 internal class PeringatanDiniViewModelFactory(
     private val peringatanDiniRepository: PeringatanDiniRepository,
     private val trackingGpsRepository: TrackingGpsRepository? = null

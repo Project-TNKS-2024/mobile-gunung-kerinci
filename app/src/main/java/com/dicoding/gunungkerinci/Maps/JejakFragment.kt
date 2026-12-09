@@ -209,7 +209,6 @@ class JejakFragment : Fragment() {
         val options = ScanOptions()
             .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
             .setPrompt("Scan QR checkpoint pendakian")
-            .setCameraId(0)
             .setBeepEnabled(true)
             .setBarcodeImageEnabled(false)
             .setOrientationLocked(true)

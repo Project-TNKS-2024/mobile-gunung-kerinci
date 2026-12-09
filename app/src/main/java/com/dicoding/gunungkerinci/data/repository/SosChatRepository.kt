@@ -23,6 +23,7 @@ internal class SosChatRepository(
     private val sessions: SosSessionStore? = null
 ) {
 
+    // Kirim pesan teks untuk ID SOS yang dipilih.
     suspend fun sendText(token: String, sosId: Int, text: String): Result<SosSentMessage> = runCatching {
         val response = api.sendSosChat(
             bearerOf(token),
@@ -34,6 +35,7 @@ internal class SosChatRepository(
         parseSent(response)
     }
 
+    // Kirim gambar dan caption opsional sebagai multipart.
     suspend fun sendImage(
         token: String,
         sosId: Int,
@@ -50,6 +52,7 @@ internal class SosChatRepository(
         parseSent(response)
     }
 
+    // Tanpa nomor halaman, gabungkan seluruh halaman lalu perbarui cache pesan.
     suspend fun getMessages(token: String, sosId: Int, page: Int? = null): Result<SosMessagesData> = runCatching {
         var data = getMessagesPage(token, sosId, page)
         if (page != null) return@runCatching data
@@ -64,6 +67,7 @@ internal class SosChatRepository(
         }
     }
 
+    // Ambil cache pesan untuk sesi dan akun ini.
     fun cachedMessages(token: String, sosId: Int) = sessions?.messages(token, sosId).orEmpty()
 
     private suspend fun getMessagesPage(token: String, sosId: Int, page: Int?): SosMessagesData {
@@ -104,7 +108,7 @@ internal class SosChatRepository(
         pendingChatDao?.delete(id, ownerKey)
     }
 
-    /** Kirim gambar dari file, dipakai ViewModel dan worker. */
+    /** Siapkan gambar dari file untuk pengiriman oleh ViewModel. */
     suspend fun sendImageFile(token: String, sosId: Int, file: File, caption: String? = null): Result<SosSentMessage> = runCatching {
         val mime = if (file.name.lowercase().endsWith(".png")) "image/png" else "image/jpeg"
         val part = MultipartBody.Part.createFormData(

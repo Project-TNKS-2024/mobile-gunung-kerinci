@@ -15,11 +15,13 @@ import com.dicoding.gunungkerinci.data.repository.TrackingRepository
 import com.dicoding.gunungkerinci.data.repository.isoWib
 import com.dicoding.gunungkerinci.data.sync.SyncScheduler
 import com.dicoding.gunungkerinci.model.CheckpointApiException
+import com.dicoding.gunungkerinci.model.CheckpointData
 import com.dicoding.gunungkerinci.model.GpsNearestPost
 import com.dicoding.gunungkerinci.model.TrackingPhase
 import com.dicoding.gunungkerinci.model.TrackingPost
-import com.dicoding.gunungkerinci.model.TrackingProgressV2Hiker
-import com.dicoding.gunungkerinci.model.TrackingVisitV2
+import com.dicoding.gunungkerinci.model.TrackingProgressHiker
+import com.dicoding.gunungkerinci.model.TrackingProgressData
+import com.dicoding.gunungkerinci.model.TrackingVisit
 import com.dicoding.gunungkerinci.model.PhaseProgress
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,69 +33,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
-
-internal data class PelacakanJejakUiState(
-    val isHistory: Boolean = false,
-    val isLoadingTickets: Boolean = false,
-    val activeTicket: JejakTicketUi? = null,
-    val finishedTickets: List<JejakTicketUi> = emptyList(),
-    val days: List<JejakDayUi> = emptyList(),
-    val today: String = JejakTimelineMapper.today(),
-    val periodeLabel: String? = null,
-    val isLoadingPosts: Boolean = false,
-    val postCheckpoints: List<JejakCheckpointUi> = emptyList(),
-    val postErrorMessage: String? = null,
-    val noActiveHikeMessage: String? = null,
-    val isLoadingProgress: Boolean = false,
-    val progressText: String? = null,
-    val progressErrorMessage: String? = null,
-    val isCheckingIn: Boolean = false,
-    val qrScanMessage: String? = null,
-    val qrScanErrorMessage: String? = null,
-    // Visit yang sedang dibuka untuk check-in (identitas kunjungan, bukan postId saja).
-    val expectedVisitKey: String? = null,
-    val expectedPhase: String? = null,
-    val expectedPostId: Int? = null,
-    val preparedOnDate: String? = null,
-    val checkedInVisitKey: String? = null,
-    // GPS check state
-    val isCheckingGps: Boolean = false,
-    val nearbyPost: GpsNearestPost? = null,
-    val posTerdekatId: Int? = null,
-    val gpsCheckErrorMessage: String? = null,
-    val gpsGateState: GpsGateState = GpsGateState.Unknown,
-    // Manual check-in state
-    val isManualCheckingIn: Boolean = false,
-    val manualCheckInMessage: String? = null,
-    val manualCheckInErrorMessage: String? = null,
-    // Data progres v2 — dipakai timeline dua fase dan daftar anggota.
-    val progressHikers: List<TrackingProgressV2Hiker> = emptyList(),
-    val localMemberMarks: List<LocalMemberMark> = emptyList(),
-    val isKetua: Boolean? = null,
-    val myPendakiId: String? = null,
-    // Fase efektif pendaki yang login + tujuan berikutnya.
-    val trackingPhase: String = TrackingPhase.NAIK.serialized,
-    val nextVisitKey: String? = null,
-    // Penandaan kehadiran anggota oleh ketua tim.
-    val isMarkingMember: Boolean = false,
-    val processingMemberId: String? = null,
-    val memberNotes: List<com.dicoding.gunungkerinci.model.CheckpointMemberNote> = emptyList(),
-    val savingMemberNoteKey: String? = null,
-    val memberNoteErrorKey: String? = null,
-    val memberNoteError: String? = null,
-    val memberMarkMessage: String? = null,
-    val memberMarkErrorMessage: String? = null,
-    // Daftar pos jalur (untuk jarak antar-pos di layar Location Detail + deteksi puncak).
-    val loadedPosts: List<TrackingPost> = emptyList()
-)
-
-internal fun PelacakanJejakUiState.withMemberFeedback(
-    visitKey: String,
-    message: String? = null,
-    error: String? = null
-): PelacakanJejakUiState = if (expectedVisitKey == visitKey) {
-    copy(memberMarkMessage = message, memberMarkErrorMessage = error)
-} else this
 
 internal class PelacakanJejakViewModel(
     private val activeHikeRepository: ActiveHikeRepository,
@@ -109,7 +48,7 @@ internal class PelacakanJejakViewModel(
     val uiState: StateFlow<PelacakanJejakUiState> = _uiState.asStateFlow()
 
     private var loadedPosts: List<TrackingPost> = emptyList()
-    private var serverHikers: List<TrackingProgressV2Hiker> = emptyList()
+    private var serverHikers: List<TrackingProgressHiker> = emptyList()
     private var currentToken: String = ""
     private var currentGateId: Int = 0
     private var currentBookingId: String = ""
@@ -323,34 +262,9 @@ internal class PelacakanJejakViewModel(
                 if (dibuka > 0) syncScheduler?.scheduleCheckpointSync(bookingId)
 
                 _uiState.update { it.copy(isLoadingProgress = true, progressErrorMessage = null) }
-                trackingProgressRepository.getProgressV2(token, bookingId)
+                trackingProgressRepository.getProgress(token, bookingId)
                     .onSuccess { progress ->
-                        progress.currentPendakiId?.takeIf { it.isNotBlank() }?.let { currentPendakiId = it }
-                        serverHikers = progress.hikers
-                        _uiState.update { it.copy(memberNotes = progress.memberNotes.orEmpty()) }
-                        if (!progress.fromCache) {
-                            for (hiker in progress.hikers) {
-                                trackingRepository.removeStaleServerLogs(bookingId, hiker.pendakiId,
-                                    hiker.visits.filter { it.completed }.mapNotNull { it.checkpointLogId })
-                                for (visit in hiker.visits.filter { it.completed }) {
-                                    val serverId = visit.checkpointLogId ?: continue
-                                    trackingRepository.saveServerLogId(
-                                        bookingId, hiker.pendakiId, visit.postId, visit.phase, serverId,
-                                        visit.method ?: METHOD_QR, isSummit = visit.isSummit,
-                                        checkedAt = JejakTimelineMapper.millis(visit.checkedAt) ?: continue
-                                    )
-                                }
-                            }
-                        }
-                        _uiState.update {
-                            it.copy(
-                                progressHikers = progress.hikers,
-                                myPendakiId = currentPendakiId.ifBlank { null },
-                                progressErrorMessage = null
-                            )
-                        }
-                        refreshLocalMemberMarks()
-                        rebuildTimeline()
+                        applyLoadedProgress(progress, bookingId)
                     }
                     .onFailure { error ->
                         if (error is kotlinx.coroutines.CancellationException) throw error
@@ -373,6 +287,35 @@ internal class PelacakanJejakViewModel(
                 _uiState.update { it.copy(isLoadingProgress = false) }
             }
         }
+    }
+
+    private suspend fun applyLoadedProgress(progress: TrackingProgressData, bookingId: String) {
+        progress.currentPendakiId?.takeIf { it.isNotBlank() }?.let { currentPendakiId = it }
+        serverHikers = progress.hikers
+        _uiState.update { it.copy(memberNotes = progress.memberNotes.orEmpty()) }
+        if (!progress.fromCache) {
+            for (hiker in progress.hikers) {
+                trackingRepository.removeStaleServerLogs(bookingId, hiker.pendakiId,
+                    hiker.visits.filter { it.completed }.mapNotNull { it.checkpointLogId })
+                for (visit in hiker.visits.filter { it.completed }) {
+                    val serverId = visit.checkpointLogId ?: continue
+                    trackingRepository.saveServerLogId(
+                        bookingId, hiker.pendakiId, visit.postId, visit.phase, serverId,
+                        visit.method ?: METHOD_QR, isSummit = visit.isSummit,
+                        checkedAt = JejakTimelineMapper.millis(visit.checkedAt) ?: continue
+                    )
+                }
+            }
+        }
+        _uiState.update {
+            it.copy(
+                progressHikers = progress.hikers,
+                myPendakiId = currentPendakiId.ifBlank { null },
+                progressErrorMessage = null
+            )
+        }
+        refreshLocalMemberMarks()
+        rebuildTimeline()
     }
 
     fun prepareCheckpointCheckIn(visitKey: String, phase: String, postId: Int) {
@@ -398,13 +341,35 @@ internal class PelacakanJejakViewModel(
         _uiState.update { it.copy(checkedInVisitKey = null) }
     }
 
+    private val qrCheckInCoordinator = QrCheckInCoordinator(
+        isAlreadyRecorded = { ready ->
+            currentBookingId.isNotBlank() && currentPendakiId.isNotBlank() &&
+                trackingRepository.hasCheckedIn(currentBookingId, currentPendakiId, ready.postId, ready.phase)
+        },
+        send = { input, ready, attempt ->
+            checkpointQrRepository.checkIn(
+                token = currentToken, qrCodeValue = input.rawValue?.trim().orEmpty(), phase = ready.phase,
+                clientEventId = attempt.clientEventId, recordedAt = isoWib(attempt.checkedAt),
+                latitude = input.latitude, longitude = input.longitude, pendakiId = currentPendakiId,
+                expectedPostId = ready.postId, altitude = input.altitude, accuracy = input.accuracy,
+                batteryLevel = input.batteryLevel, positionRecordedAt = input.locationRecordedAt?.let(::isoWib)
+            )
+        },
+        shouldQueue = { error, ready -> shouldQueueCheckIn(error, ready.phase, currentPendakiId, ready.postId) },
+        saveToQueue = { input, ready, attempt ->
+            saveToQueue(
+                postId = ready.postId, phase = ready.phase, method = METHOD_QR,
+                latitude = input.latitude, longitude = input.longitude, altitude = input.altitude,
+                accuracy = input.accuracy, locationRecordedAt = input.locationRecordedAt,
+                batteryLevel = input.batteryLevel, clientEventId = attempt.clientEventId,
+                checkedAt = attempt.checkedAt, qrCodeValue = input.rawValue?.trim()
+            )
+        }
+    )
+
     fun onQrScanned(
-        rawValue: String?,
-        latitude: Double? = null,
-        longitude: Double? = null,
-        altitude: Double? = null,
-        accuracy: Double? = null,
-        batteryLevel: Int? = null,
+        rawValue: String?, latitude: Double? = null, longitude: Double? = null,
+        altitude: Double? = null, accuracy: Double? = null, batteryLevel: Int? = null,
         locationRecordedAt: Long? = null
     ) {
         if (_uiState.value.isCheckingIn || _uiState.value.isManualCheckingIn) return
@@ -412,136 +377,46 @@ internal class PelacakanJejakViewModel(
             _uiState.update { it.copy(qrScanErrorMessage = "Buka Hari Ini atau Semua, lalu pilih checkpoint yang belum selesai pada fase aktif untuk check-in.") }
             return
         }
-        val payload = CheckpointQrParser.parse(rawValue)
-        if (payload == null) {
-            _uiState.update { it.copy(qrScanMessage = null, qrScanErrorMessage = "Format QR tidak dikenali") }
-            return
-        }
-
-        val expectedPostId = _uiState.value.expectedPostId
-        CheckpointQrCheckInValidator.selectionError(expectedPostId, payload.postId)?.let { message ->
-            _uiState.update { it.copy(qrScanMessage = null, qrScanErrorMessage = message) }
-            return
-        }
-
-        val phase = _uiState.value.expectedPhase ?: TrackingPhase.NAIK.serialized
-        CheckpointQrCheckInValidator.phaseError(phase, _uiState.value.trackingPhase)?.let { message ->
-            _uiState.update { it.copy(qrScanErrorMessage = message) }
-            return
-        }
-
-        val namaPosQr = loadedPosts.firstOrNull { it.id == payload.postId }?.nama
-        val namaPosTerdekat = when (val gate = uiState.value.gpsGateState) {
+        val state = _uiState.value
+        val nearbyName = when (val gate = state.gpsGateState) {
             is GpsGateState.DalamRadius -> gate.postName
             is GpsGateState.LuarRadius -> gate.postName
             else -> null
         }
-        val validationError = CheckpointQrCheckInValidator.errorMessage(
-            qrCodeValue = rawValue,
-            latitude = latitude,
-            longitude = longitude,
-            qrPostId = payload.postId,
-            qrPostName = namaPosQr,
-            posTerdekatId = uiState.value.posTerdekatId,
-            posTerdekatName = namaPosTerdekat
+        val input = QrCheckInInput(
+            rawValue, latitude, longitude, altitude, accuracy, batteryLevel, locationRecordedAt,
+            state.expectedPostId, state.expectedPhase, state.trackingPhase,
+            state.posTerdekatId, nearbyName, { id -> loadedPosts.firstOrNull { it.id == id }?.nama },
+            { qr -> loadedPosts.singleOrNull { it.qrCodeValue == qr }?.id }
         )
-        if (validationError != null) {
-            _uiState.update { it.copy(qrScanMessage = null, qrScanErrorMessage = validationError) }
-            return
+        val ready = when (val prepared = qrCheckInCoordinator.prepare(input)) {
+            is QrCheckInPreparation.Invalid -> {
+                _uiState.update { it.copy(qrScanMessage = if (prepared.clearMessage) null else it.qrScanMessage, qrScanErrorMessage = prepared.message) }
+                return
+            }
+            is QrCheckInPreparation.Ready -> prepared
         }
-
-        val clientEventId = UUID.randomUUID().toString()
-        val checkedAt = System.currentTimeMillis()
-        val recordedAt = isoWib(checkedAt)
-
+        val attempt = QrCheckInAttempt(UUID.randomUUID().toString(), System.currentTimeMillis())
         _uiState.update { it.copy(isCheckingIn = true) }
         viewModelScope.launch {
             try {
                 _uiState.update { it.copy(isCheckingIn = true, qrScanMessage = null, qrScanErrorMessage = null) }
-
-                if (currentBookingId.isNotBlank() && currentPendakiId.isNotBlank() &&
-                    trackingRepository.hasCheckedIn(currentBookingId, currentPendakiId, payload.postId, phase)
-                ) {
-                    _uiState.update {
-                        it.copy(
-                            isCheckingIn = false,
-                            qrScanMessage = "Pos ini sudah tercatat check-in.",
-                            checkedInVisitKey = "$phase:${payload.postId}",
-                            qrScanErrorMessage = null
-                        )
+                when (val result = qrCheckInCoordinator.execute(input, ready, attempt)) {
+                    is QrCheckInResult.Success ->
+                        applyQrCheckInSuccess(result.data, ready.phase, attempt.clientEventId, attempt.checkedAt)
+                    QrCheckInResult.AlreadyRecorded -> _uiState.update {
+                        it.copy(isCheckingIn = false, qrScanMessage = "Pos ini sudah tercatat check-in.",
+                            checkedInVisitKey = "${ready.phase}:${ready.postId}", qrScanErrorMessage = null)
                     }
-                    return@launch
+                    QrCheckInResult.Queued -> _uiState.update {
+                        it.copy(qrScanMessage = "Check-in disimpan dan akan disinkronkan otomatis.",
+                            checkedInVisitKey = "${ready.phase}:${ready.postId}", qrScanErrorMessage = null)
+                    }
+                    is QrCheckInResult.Failed -> _uiState.update {
+                        it.copy(qrScanMessage = null, qrScanErrorMessage = if (result.queueAttempted)
+                            result.error.message ?: "Check-in gagal" else checkpointErrorMessage(result.error))
+                    }
                 }
-
-                checkpointQrRepository.checkInV2(
-                    token = currentToken,
-                    qrCodeValue = rawValue ?: "",
-                    phase = phase,
-                    clientEventId = clientEventId,
-                    recordedAt = recordedAt,
-                    latitude = latitude,
-                    longitude = longitude,
-                    pendakiId = currentPendakiId,
-                    expectedPostId = payload.postId,
-                    altitude = altitude,
-                    accuracy = accuracy,
-                    batteryLevel = batteryLevel,
-                    positionRecordedAt = locationRecordedAt?.let(::isoWib)
-                )
-                    .onSuccess { data ->
-                        if (currentBookingId.isNotBlank() && currentPendakiId.isNotBlank()) {
-                            trackingRepository.saveServerLogId(
-                                bookingId = currentBookingId,
-                                pendakiId = currentPendakiId,
-                                postId = data.post.id,
-                                phase = data.phase,
-                                serverId = data.checkpointLogId,
-                                method = METHOD_QR,
-                                clientEventId = clientEventId,
-                                isSummit = loadedPosts.firstOrNull { it.id == data.post.id }?.isSummit == true,
-                                checkedAt = JejakTimelineMapper.millis(data.checkedAt) ?: checkedAt
-                            )
-                        }
-                        _uiState.update {
-                            it.copy(
-                                checkedInVisitKey = data.visitKey ?: "$phase:${data.post.id}",
-                                trackingPhase = data.trackingPhase ?: it.trackingPhase,
-                                qrScanMessage = "Check-in berhasil di ${data.post.nama}",
-                                qrScanErrorMessage = null
-                            )
-                        }
-                        rebuildTimeline()
-                        if (currentBookingId.isNotBlank()) loadProgress()
-                    }
-                    .onFailure { error ->
-                        if (error is kotlinx.coroutines.CancellationException) throw error
-                        if (shouldQueueCheckIn(error, phase, currentPendakiId, payload.postId)) {
-                            val tersimpan = simpanKeAntrean(
-                                postId = payload.postId,
-                                phase = phase,
-                                method = METHOD_QR,
-                                latitude = latitude,
-                                longitude = longitude,
-                                altitude = altitude,
-                                accuracy = accuracy,
-                                locationRecordedAt = locationRecordedAt,
-                                batteryLevel = batteryLevel,
-                                clientEventId = clientEventId,
-                                checkedAt = checkedAt
-                            )
-                            _uiState.update {
-                                it.copy(
-                                    qrScanMessage = if (tersimpan) "Check-in disimpan dan akan disinkronkan otomatis." else null,
-                                    checkedInVisitKey = if (tersimpan) "$phase:${payload.postId}" else null,
-                                    qrScanErrorMessage = if (tersimpan) null else error.message ?: "Check-in gagal"
-                                )
-                            }
-                        } else {
-                            val msg = pesanKonflik(error)
-                            _uiState.update { it.copy(qrScanMessage = null, qrScanErrorMessage = msg) }
-                        }
-                    }
-
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -550,6 +425,34 @@ internal class PelacakanJejakViewModel(
                 _uiState.update { it.copy(isCheckingIn = false) }
             }
         }
+    }
+
+    private suspend fun applyQrCheckInSuccess(
+        data: CheckpointData, phase: String, clientEventId: String, checkedAt: Long
+    ) {
+        if (currentBookingId.isNotBlank() && currentPendakiId.isNotBlank()) {
+            trackingRepository.saveServerLogId(
+                bookingId = currentBookingId,
+                pendakiId = currentPendakiId,
+                postId = data.post.id,
+                phase = data.phase,
+                serverId = data.checkpointLogId,
+                method = METHOD_QR,
+                clientEventId = clientEventId,
+                isSummit = loadedPosts.firstOrNull { it.id == data.post.id }?.isSummit == true,
+                checkedAt = JejakTimelineMapper.millis(data.checkedAt) ?: checkedAt
+            )
+        }
+        _uiState.update {
+            it.copy(
+                checkedInVisitKey = data.visitKey ?: "$phase:${data.post.id}",
+                trackingPhase = data.trackingPhase ?: it.trackingPhase,
+                qrScanMessage = "Check-in berhasil di ${data.post.nama}",
+                qrScanErrorMessage = null
+            )
+        }
+        rebuildTimeline()
+        if (currentBookingId.isNotBlank()) loadProgress()
     }
 
     fun clearQrMessage() {
@@ -614,9 +517,14 @@ internal class PelacakanJejakViewModel(
                 val checkedAt = System.currentTimeMillis()
                 val recordedAt = isoWib(checkedAt)
 
-                checkpointQrRepository.checkInV2(
+                val postQr = loadedPosts.firstOrNull { it.id == postId }?.qrCodeValue
+                if (postQr.isNullOrBlank()) {
+                    _uiState.update { it.withMemberFeedback("$phase:$postId", error = "Data QR pos belum tersedia. Muat data pos saat terhubung internet.") }
+                    return@launch
+                }
+                checkpointQrRepository.checkIn(
                     token = currentToken,
-                    qrCodeValue = "$QR_PREFIX$postId",
+                    qrCodeValue = postQr,
                     phase = phase,
                     clientEventId = clientEventId,
                     recordedAt = recordedAt,
@@ -624,29 +532,13 @@ internal class PelacakanJejakViewModel(
                     expectedPostId = postId
                 )
                     .onSuccess { data ->
-                        if (currentBookingId.isNotBlank()) {
-                            trackingRepository.saveServerLogId(
-                                bookingId = currentBookingId,
-                                pendakiId = pendakiId,
-                                postId = data.post.id,
-                                phase = data.phase,
-                                serverId = data.checkpointLogId,
-                                method = METHOD_QR,
-                                clientEventId = clientEventId,
-                                isSummit = loadedPosts.firstOrNull { it.id == data.post.id }?.isSummit == true,
-                                checkedAt = JejakTimelineMapper.millis(data.checkedAt) ?: checkedAt
-                            )
-                        }
-                        _uiState.update {
-                            it.withMemberFeedback("$phase:$postId", message = "Kehadiran tercatat di ${data.post.nama}.")
-                        }
-                        if (currentBookingId.isNotBlank()) loadProgress()
+                        applyMemberCheckInSuccess(data, pendakiId, postId, phase, clientEventId, checkedAt)
                     }
                     .onFailure { error ->
                         if (error is kotlinx.coroutines.CancellationException) throw error
                         if (shouldQueueCheckIn(error, phase, pendakiId, postId)) {
                             val namaAnggota = serverHikers.firstOrNull { it.pendakiId == pendakiId }?.nama
-                            val tersimpan = simpanKeAntrean(
+                            val tersimpan = saveToQueue(
                                 postId = postId,
                                 phase = phase,
                                 method = METHOD_QR,
@@ -655,7 +547,7 @@ internal class PelacakanJejakViewModel(
                                 pendakiId = pendakiId,
                                 tandaiTimeline = false,
                                 clientEventId = clientEventId,
-                                checkedAt = checkedAt
+                                checkedAt = checkedAt, qrCodeValue = postQr
                             )
                             _uiState.update {
                                 it.withMemberFeedback(
@@ -666,7 +558,7 @@ internal class PelacakanJejakViewModel(
                             }
                         } else {
                             _uiState.update {
-                                it.withMemberFeedback("$phase:$postId", error = pesanKonflik(error))
+                                it.withMemberFeedback("$phase:$postId", error = checkpointErrorMessage(error))
                             }
                         }
                     }
@@ -679,6 +571,29 @@ internal class PelacakanJejakViewModel(
                 _uiState.update { it.copy(isMarkingMember = false, processingMemberId = null) }
             }
         }
+    }
+
+    private suspend fun applyMemberCheckInSuccess(
+        data: CheckpointData, pendakiId: String, postId: Int, phase: String,
+        clientEventId: String, checkedAt: Long
+    ) {
+        if (currentBookingId.isNotBlank()) {
+            trackingRepository.saveServerLogId(
+                bookingId = currentBookingId,
+                pendakiId = pendakiId,
+                postId = data.post.id,
+                phase = data.phase,
+                serverId = data.checkpointLogId,
+                method = METHOD_QR,
+                clientEventId = clientEventId,
+                isSummit = loadedPosts.firstOrNull { it.id == data.post.id }?.isSummit == true,
+                checkedAt = JejakTimelineMapper.millis(data.checkedAt) ?: checkedAt
+            )
+        }
+        _uiState.update {
+            it.withMemberFeedback("$phase:$postId", message = "Kehadiran tercatat di ${data.post.nama}.")
+        }
+        if (currentBookingId.isNotBlank()) loadProgress()
     }
 
     fun saveMemberNote(pendakiId: String, note: String, postId: Int?, phase: String?) {
@@ -747,7 +662,7 @@ internal class PelacakanJejakViewModel(
                     return@launch
                 }
 
-                checkpointQrRepository.cancelCheckInV2(currentToken, logId)
+                checkpointQrRepository.cancelCheckIn(currentToken, logId)
                     .onSuccess { data ->
                         if (currentBookingId.isNotBlank()) {
                             trackingRepository.deleteCheckInLocal(currentBookingId, pendakiId, postId, phase)
@@ -803,18 +718,7 @@ internal class PelacakanJejakViewModel(
                 }
                 gpsCheckInRepository.checkNearbyPost(currentToken, latitude, longitude, accuracy, currentPendakiId)
                     .onSuccess { data ->
-                        val nearest = data.nearestPost
-                        _uiState.update {
-                            it.copy(
-                                isCheckingGps = false,
-                                nearbyPost = if (!silent && nearest.withinRadius) nearest else null,
-                                posTerdekatId = nearest.id,
-                                gpsGateState = GpsGateMapper.toGateState(nearest),
-                                gpsCheckErrorMessage = if (!nearest.withinRadius && !silent) {
-                                    "Kamu belum berada dalam radius pos terdekat (${nearest.nama}). Jarak: ${nearest.distanceMeters.toInt()} m, radius: ${nearest.radiusMeter} m."
-                                } else null
-                            )
-                        }
+                        applyNearbyPost(data.nearestPost, silent)
                     }
                     .onFailure { error ->
                         if (error is kotlinx.coroutines.CancellationException) throw error
@@ -823,7 +727,7 @@ internal class PelacakanJejakViewModel(
                                 isCheckingGps = false, nearbyPost = null, posTerdekatId = null,
                                 gpsGateState = GpsGateState.GagalCek,
                                 gpsCheckErrorMessage = if (silent) null
-                                else if (adalahMasalahJaringan(error)) "Tidak ada jaringan. Cek posisi butuh internet, pakai Scan QR atau coba lagi."
+                                else if (isNetworkError(error)) "Tidak ada jaringan. Cek posisi butuh internet, pakai Scan QR atau coba lagi."
                                 else error.message ?: "Gagal cek posisi GPS"
                             )
                         }
@@ -836,6 +740,20 @@ internal class PelacakanJejakViewModel(
             } finally {
                 _uiState.update { it.copy(isCheckingGps = false) }
             }
+        }
+    }
+
+    private fun applyNearbyPost(nearest: GpsNearestPost, silent: Boolean) {
+        _uiState.update {
+            it.copy(
+                isCheckingGps = false,
+                nearbyPost = if (!silent && nearest.withinRadius) nearest else null,
+                posTerdekatId = nearest.id,
+                gpsGateState = GpsGateMapper.toGateState(nearest),
+                gpsCheckErrorMessage = if (!nearest.withinRadius && !silent) {
+                    "Kamu belum berada dalam radius pos terdekat (${nearest.nama}). Jarak: ${nearest.distanceMeters.toInt()} m, radius: ${nearest.radiusMeter} m."
+                } else null
+            )
         }
     }
 
@@ -882,37 +800,18 @@ internal class PelacakanJejakViewModel(
                 val clientEventId = UUID.randomUUID().toString()
                 val checkedAt = System.currentTimeMillis()
                 val recordedAt = isoWib(checkedAt)
-                manualCheckInRepository.checkInV2(
+                manualCheckInRepository.checkIn(
                     currentToken, postId, phase, clientEventId, recordedAt, latitude, longitude, currentPendakiId,
                     altitude = altitude, accuracy = accuracy, batteryLevel = batteryLevel,
                     positionRecordedAt = locationRecordedAt?.let(::isoWib)
                 )
                     .onSuccess { data ->
-                        if (currentBookingId.isNotBlank() && currentPendakiId.isNotBlank()) {
-                            trackingRepository.saveServerLogId(
-                                currentBookingId, currentPendakiId, data.post.id, data.phase,
-                                data.checkpointLogId, METHOD_MANUAL, clientEventId,
-                                loadedPosts.firstOrNull { it.id == data.post.id }?.isSummit == true,
-                                JejakTimelineMapper.millis(data.checkedAt) ?: checkedAt
-                            )
-                        }
-                        _uiState.update {
-                            it.copy(
-                                nearbyPost = null,
-                                checkedInVisitKey = data.visitKey ?: "$phase:$postId",
-                                posTerdekatId = null,
-                                trackingPhase = data.trackingPhase ?: it.trackingPhase,
-                                manualCheckInMessage = "Check-in manual berhasil di ${data.post.nama}" + if (data.isManualOverride) " (override, kamu jauh dari pos)" else "",
-                                manualCheckInErrorMessage = null
-                            )
-                        }
-                        rebuildTimeline()
-                        if (currentBookingId.isNotBlank()) loadProgress()
+                        applyManualCheckInSuccess(data, postId, phase, clientEventId, checkedAt)
                     }
                     .onFailure { error ->
                         if (error is kotlinx.coroutines.CancellationException) throw error
                         if (shouldQueueCheckIn(error, phase, currentPendakiId, postId)) {
-                            val tersimpan = simpanKeAntrean(
+                            val tersimpan = saveToQueue(
                                 postId = postId, phase = phase, method = METHOD_MANUAL,
                                 latitude = latitude, longitude = longitude, altitude = altitude,
                                 accuracy = accuracy, batteryLevel = batteryLevel, clientEventId = clientEventId,
@@ -929,7 +828,7 @@ internal class PelacakanJejakViewModel(
                             }
                         } else {
                             _uiState.update {
-                                it.copy(manualCheckInMessage = null, manualCheckInErrorMessage = pesanKonflik(error))
+                                it.copy(manualCheckInMessage = null, manualCheckInErrorMessage = checkpointErrorMessage(error))
                             }
                         }
                     }
@@ -944,6 +843,31 @@ internal class PelacakanJejakViewModel(
         }
     }
 
+    private suspend fun applyManualCheckInSuccess(
+        data: CheckpointData, postId: Int, phase: String, clientEventId: String, checkedAt: Long
+    ) {
+        if (currentBookingId.isNotBlank() && currentPendakiId.isNotBlank()) {
+            trackingRepository.saveServerLogId(
+                currentBookingId, currentPendakiId, data.post.id, data.phase,
+                data.checkpointLogId, METHOD_MANUAL, clientEventId,
+                loadedPosts.firstOrNull { it.id == data.post.id }?.isSummit == true,
+                JejakTimelineMapper.millis(data.checkedAt) ?: checkedAt
+            )
+        }
+        _uiState.update {
+            it.copy(
+                nearbyPost = null,
+                checkedInVisitKey = data.visitKey ?: "$phase:$postId",
+                posTerdekatId = null,
+                trackingPhase = data.trackingPhase ?: it.trackingPhase,
+                manualCheckInMessage = "Check-in manual berhasil di ${data.post.nama}" + if (data.isManualOverride) " (override, kamu jauh dari pos)" else "",
+                manualCheckInErrorMessage = null
+            )
+        }
+        rebuildTimeline()
+        if (currentBookingId.isNotBlank()) loadProgress()
+    }
+
     fun clearGpsAndManualMessages() {
         _uiState.update {
             it.copy(
@@ -953,7 +877,7 @@ internal class PelacakanJejakViewModel(
         }
     }
 
-    private suspend fun simpanKeAntrean(
+    private suspend fun saveToQueue(
         postId: Int,
         phase: String,
         method: String,
@@ -966,7 +890,8 @@ internal class PelacakanJejakViewModel(
         tandaiTimeline: Boolean = true,
         clientEventId: String? = null,
         checkedAt: Long = System.currentTimeMillis(),
-        locationRecordedAt: Long? = null
+        locationRecordedAt: Long? = null,
+        qrCodeValue: String? = null
     ): Boolean {
         val targetPendaki = pendakiId ?: currentPendakiId
         if (currentBookingId.isBlank() || targetPendaki.isBlank()) return false
@@ -989,7 +914,8 @@ internal class PelacakanJejakViewModel(
             accuracy = accuracy,
             batteryLevel = batteryLevel,
             checkedAt = checkedAt,
-            locationRecordedAt = locationRecordedAt
+            locationRecordedAt = locationRecordedAt,
+            qrCodeValue = qrCodeValue
         )
         val tersimpan = runCatching { trackingRepository.saveCheckpointPending(log) }.isSuccess
         if (tersimpan) {
@@ -1051,7 +977,7 @@ internal class PelacakanJejakViewModel(
             .filter { it.syncStatus != SyncStatus.REJECTED.name && it.retryCount < 99 }
         val baseHikers = serverHikers.ifEmpty {
             val visits = TrackingVisitUiMapper.fromPosts(loadedPosts)
-            listOf(TrackingProgressV2Hiker(
+            listOf(TrackingProgressHiker(
                 pendakiId = currentPendakiId, nama = "Saya", isLeader = _uiState.value.isKetua == true,
                 trackingPhase = "naik", ascentProgress = PhaseProgress(0, loadedPosts.size, 0),
                 descentProgress = PhaseProgress(0, (loadedPosts.size - 1).coerceAtLeast(0), 0),
@@ -1079,7 +1005,7 @@ internal class PelacakanJejakViewModel(
             )
         }
     }
-    private fun pesanKonflik(error: Throwable): String {
+    private fun checkpointErrorMessage(error: Throwable): String {
         if (error is CheckpointApiException) {
             return when (error.code) {
                 "DESCENT_REQUIRES_SUMMIT" -> "Check-in turun membutuhkan check-in puncak terlebih dahulu."
@@ -1094,7 +1020,7 @@ internal class PelacakanJejakViewModel(
     }
 
     private suspend fun shouldQueueCheckIn(error: Throwable, phase: String, target: String, postId: Int): Boolean {
-        if (adalahMasalahJaringan(error)) return true
+        if (isNetworkError(error)) return true
         if (error !is CheckpointApiException) return false
         if (error.httpStatus == 408 || error.httpStatus == 429 || error.httpStatus >= 500) return true
         val logs = trackingRepository.getCheckpointLogs(currentBookingId)
@@ -1107,7 +1033,7 @@ internal class PelacakanJejakViewModel(
         })
     }
 
-    private fun adalahMasalahJaringan(error: Throwable): Boolean =
+    private fun isNetworkError(error: Throwable): Boolean =
         error is java.io.IOException ||
             error.cause is java.io.IOException ||
             error.message?.contains("Unable to resolve host", ignoreCase = true) == true ||

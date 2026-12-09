@@ -36,10 +36,11 @@ class WarningMonitoringService : Service() {
         repository.getActiveWarnings(token)
     }
 
+    // Siapkan notifikasi, alarm, penyimpanan, dan penerimaan data dari layar.
     override fun onCreate() {
         super.onCreate()
         WarningNotifications.createChannels(this)
-        // Fulfil startForegroundService before initialization or any early exit.
+        // Penuhi kewajiban startForegroundService sebelum inisialisasi atau keluar lebih awal.
         promote(ringing = false)
         audio = WarningAlarmAudio(this)
         receipts = WarningReceiptStore(this)
@@ -50,10 +51,12 @@ class WarningMonitoringService : Service() {
         }
     }
 
+    // Layanan ini tidak menyediakan koneksi bind untuk komponen lain.
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // Tangani perintah, periksa sesi dan izin, lalu mulai pemeriksaan berkala jika diperlukan.
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Each new foreground start must also be acknowledged when already running.
+        // Setiap permintaan mulai foreground harus dipenuhi, termasuk saat layanan sudah berjalan.
         promote(WarningMonitoring.ringing.value)
         if (intent?.action == STOP_MONITORING) {
             WarningMonitoring.disable(this)
@@ -78,6 +81,7 @@ class WarningMonitoringService : Service() {
         return START_STICKY
     }
 
+    // Ambil peringatan setiap 15 detik selama sesi dan izin masih berlaku.
     private suspend fun poll(token: String) {
         while (scope.isActive) {
             if (!sessionValid(token) || !WarningNotifications.allowed(this)) {
@@ -102,9 +106,11 @@ class WarningMonitoringService : Service() {
         }
     }
 
+    // Pastikan token masih milik sesi aktif dan pemantauan belum dinonaktifkan.
     private fun sessionValid(token: String) =
         UserPreference(this).getToken() == token && WarningMonitoring.enabled(this)
 
+    // Pilih peringatan yang belum diterima, nyalakan alarm, lalu catat penerimaannya.
     internal fun acceptWarnings(token: String, warnings: List<PeringatanDini>) {
         if (!sessionValid(token)) return
         if (!WarningNotifications.allowed(this)) {
@@ -125,11 +131,13 @@ class WarningMonitoringService : Service() {
         receipts.markReceived(token, unseen)
     }
 
+    // Tentukan jenis layanan foreground sesuai versi Android dan status alarm.
     private fun foregroundTypes(ringing: Boolean): Int {
         val monitoringType = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         return monitoringType or if (ringing && Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
     }
 
+    // Tampilkan notifikasi foreground pemantauan atau alarm sesuai statusnya.
     private fun promote(ringing: Boolean) {
         val warning = currentWarning
         val notification = if (ringing && warning != null) WarningNotifications.alert(this, warning, true)
@@ -139,12 +147,14 @@ class WarningMonitoringService : Service() {
         if (ringing) notifications.cancel(WarningNotifications.MONITOR_ID)
     }
 
+    // Perbarui pesan pemantauan; tampilkan segera jika alarm tidak berbunyi.
     private fun updateMonitorMessage(message: String) {
         if (monitorMessage == message) return
         monitorMessage = message
         if (!WarningMonitoring.ringing.value) promote(ringing = false)
     }
 
+    // Hentikan suara dan pilih apakah notifikasi peringatan tetap ditampilkan.
     private fun stopAlarm(keepNotification: Boolean) {
         audio.stop()
         WarningMonitoring.setRinging(false)
@@ -159,6 +169,7 @@ class WarningMonitoringService : Service() {
         }
     }
 
+    // Hentikan pekerjaan dan audio, reset status, serta hapus notifikasi saat layanan berakhir.
     override fun onDestroy() {
         scope.cancel()
         audio.stop()
