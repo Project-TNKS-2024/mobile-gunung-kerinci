@@ -25,10 +25,21 @@ import com.dicoding.gunungkerinci.model.BookingDetailData
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.dicoding.gunungkerinci.model.WeatherResponse
+import com.dicoding.gunungkerinci.network.WeatherApiConfig
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 
 class HomeFragment : Fragment() {
 
     private lateinit var binding: FragmentHomeBinding
+
+    // 0 = Kersik Tuo, 1 = Solok Selatan
+    private var lokasiCuacaHome = 0
+    private var weatherKersikHome: WeatherResponse? = null
+    private var weatherSolokHome: WeatherResponse? = null
+
+    private var dataGateKersikHome: com.dicoding.gunungkerinci.model.Gate? = null
+    private var dataGateSolokHome: com.dicoding.gunungkerinci.model.Gate? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -37,13 +48,23 @@ class HomeFragment : Fragment() {
         binding = FragmentHomeBinding.inflate(inflater, container, false)
 
         setupMenu()
-
         getNamaPengguna()
-
         getDestinasi()
-
         getTiketAktif()
 
+        // Ambil data awal cuaca dan informasi gunung
+        loadCuacaHome()
+
+        // Swipe ke bawah untuk memperbarui data dan mengganti jalur
+        binding.swipeRefreshHome.setOnRefreshListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    refreshCuacaHome()
+                } finally {
+                    binding.swipeRefreshHome.isRefreshing = false
+                }
+            }
+        }
         return binding.root
     }
 
@@ -435,6 +456,252 @@ class HomeFragment : Fragment() {
             startActivity(Intent(requireContext(), CuacaActivity::class.java))
         }
 
+    }
+
+    private fun loadCuacaHome() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            ambilDataCuacaHome()
+            ambilInfoGunungHome()
+            tampilkanCuacaHome()
+        }
+    }
+
+    private suspend fun ambilDataCuacaHome() {
+        try {
+            Log.d("HOME_CUACA", "Mulai mengambil data cuaca Home")
+
+            val weatherService = WeatherApiConfig.getApiService()
+
+            // CUACA KERSIK TUO
+            val responseKersik = weatherService.getWeather(
+                latitude = -1.7672880610440485,
+                longitude = 101.26872718330677,
+                current = "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
+                hourly = "temperature_2m,precipitation_probability,weather_code,wind_speed_10m",
+                daily = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max"
+            )
+
+            if (responseKersik.isSuccessful) {
+                weatherKersikHome = responseKersik.body()
+
+                Log.d(
+                    "HOME_CUACA",
+                    "Cuaca Kersik Tuo berhasil: ${responseKersik.code()}"
+                )
+            } else {
+                Log.e(
+                    "HOME_CUACA",
+                    "Cuaca Kersik Tuo gagal: ${responseKersik.code()}"
+                )
+            }
+
+            // CUACA SOLOK SELATAN
+            val responseSolok = weatherService.getWeather(
+                latitude = -1.5729001130376974,
+                longitude = 101.23692055352313,
+                current = "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
+                hourly = "temperature_2m,precipitation_probability,weather_code,wind_speed_10m",
+                daily = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max"
+            )
+
+            if (responseSolok.isSuccessful) {
+                weatherSolokHome = responseSolok.body()
+
+                Log.d(
+                    "HOME_CUACA",
+                    "Cuaca Solok Selatan berhasil: ${responseSolok.code()}"
+                )
+            } else {
+                Log.e(
+                    "HOME_CUACA",
+                    "Cuaca Solok Selatan gagal: ${responseSolok.code()}"
+                )
+            }
+
+        } catch (e: Exception) {
+            Log.e(
+                "HOME_CUACA",
+                "Gagal mengambil data cuaca Home",
+                e
+            )
+        }
+    }
+
+    private suspend fun ambilInfoGunungHome() {
+        try {
+            Log.d("HOME_CUACA", "Mulai mengambil informasi gunung")
+
+            val response = ApiConfig
+                .getApiService(requireContext())
+                .getDetailDestinasi(1)
+
+            Log.d(
+                "HOME_CUACA",
+                "Response informasi gunung: ${response.code()}"
+            )
+
+            if (response.isSuccessful) {
+                val destinasi = response.body()?.data
+
+                if (destinasi != null) {
+
+                    // Status gunung dari API
+                    binding.statusGunung.text =
+                        destinasi.status_gunung_label
+
+                    Log.d(
+                        "HOME_CUACA",
+                        "Status gunung: ${destinasi.status_gunung_label}"
+                    )
+
+                    // Data kedua gerbang
+                    val gateKersik = destinasi.gates
+                        .firstOrNull { it.id == 1 }
+
+                    val gateSolok = destinasi.gates
+                        .firstOrNull { it.id == 2 }
+
+                    Log.d(
+                        "HOME_CUACA",
+                        "Kersik Tuo: ${gateKersik?.pendaki_saat_ini}/${gateKersik?.max_pendaki_hari}"
+                    )
+
+                    Log.d(
+                        "HOME_CUACA",
+                        "Solok Selatan: ${gateSolok?.pendaki_saat_ini}/${gateSolok?.max_pendaki_hari}"
+                    )
+
+                    // Simpan data kedua gerbang untuk ditampilkan bergantian
+                    dataGateKersikHome = gateKersik
+                    dataGateSolokHome = gateSolok
+
+                    tampilkanJumlahPendakiHome()
+                } else {
+                    Log.e("HOME_CUACA", "Data destinasi kosong")
+                }
+            } else {
+                Log.e(
+                    "HOME_CUACA",
+                    "Gagal mengambil informasi gunung: ${response.code()}"
+                )
+            }
+
+        } catch (e: Exception) {
+            Log.e(
+                "HOME_CUACA",
+                "Error mengambil informasi gunung",
+                e
+            )
+        }
+    }
+
+    private fun tampilkanJumlahPendakiHome() {
+
+        val gate = if (lokasiCuacaHome == 0) {
+            dataGateKersikHome
+        } else {
+            dataGateSolokHome
+        }
+
+        binding.pendakiNow.text =
+            (gate?.pendaki_saat_ini ?: 0).toString()
+
+        binding.JmlpendakiNow.text =
+            (gate?.max_pendaki_hari ?: 0).toString()
+    }
+
+
+    private fun tampilkanCuacaHome() {
+
+        // Ambil data cuaca sesuai lokasi yang sedang dipilih
+        val weather = if (lokasiCuacaHome == 0) {
+            weatherKersikHome
+        } else {
+            weatherSolokHome
+        }
+
+        val current = weather?.current
+
+        if (current == null) {
+            Log.e("HOME_CUACA", "Data cuaca lokasi terpilih kosong")
+            return
+        }
+
+        val weatherCode = current.weatherCode ?: -1
+
+        // Perbarui suhu
+        binding.suhu.text = current.temperature?.let {
+            "${it.toInt()}°C"
+        } ?: "--°C"
+
+        // Perbarui keterangan cuaca
+        binding.ketSuhu.text = getWeatherDescriptionHome(weatherCode)
+
+        // Perbarui nama lokasi
+        binding.ketKota.text = if (lokasiCuacaHome == 0) {
+            "Kersik Tuo"
+        } else {
+            "Solok Selatan"
+        }
+
+        // Perbarui jumlah pendaki dan kapasitas
+        tampilkanJumlahPendakiHome()
+
+        Log.d(
+            "HOME_CUACA",
+            "Tampilan diperbarui: ${binding.ketKota.text}, " +
+                    "${binding.suhu.text}, ${binding.ketSuhu.text}"
+        )
+    }
+
+
+
+    private suspend fun refreshCuacaHome() {
+
+        Log.d("HOME_CUACA", "Memulai refresh card Home")
+
+        // Ambil ulang data cuaca kedua lokasi
+        ambilDataCuacaHome()
+
+        // Ambil ulang status gunung dan data gerbang
+        ambilInfoGunungHome()
+
+        // Ganti lokasi yang ditampilkan
+        lokasiCuacaHome = if (lokasiCuacaHome == 0) {
+            1
+        } else {
+            0
+        }
+
+        // WAJIB: Perbarui seluruh tampilan card
+        tampilkanCuacaHome()
+
+        Log.d(
+            "HOME_CUACA",
+            "Refresh selesai. Lokasi sekarang: ${binding.ketKota.text}"
+        )
+    }
+
+
+    private fun getWeatherDescriptionHome(code: Int): String {
+        return when (code) {
+            0 -> "Cerah"
+            1 -> "Cerah Berawan"
+            2 -> "Berawan Sebagian"
+            3 -> "Berawan Tebal"
+            45, 48 -> "Kabut"
+            51 -> "Gerimis Ringan"
+            53 -> "Gerimis Sedang"
+            55 -> "Gerimis Lebat"
+            61 -> "Hujan Ringan"
+            63 -> "Hujan Sedang"
+            65 -> "Hujan Lebat"
+            80 -> "Hujan Lokal Ringan"
+            81 -> "Hujan Lokal Sedang"
+            82 -> "Hujan Lokal Lebat"
+            95, 96, 99 -> "Hujan Petir"
+            else -> "Tidak diketahui"
+        }
     }
 
     private fun htmlToText(html: String): String {
