@@ -51,6 +51,7 @@ internal data class PelacakanJejakUiState(
     val isMarkingMember: Boolean = false,
     val processingMemberId: String? = null,
     val memberNotes: List<com.dicoding.gunungkerinci.model.CheckpointMemberNote> = emptyList(),
+    val localMemberNotes: List<LocalMemberNote> = emptyList(),
     val savingMemberNoteKey: String? = null,
     val memberNoteErrorKey: String? = null,
     val memberNoteError: String? = null,

@@ -87,7 +87,8 @@ internal fun PelacakanJejakLocationDetailScreen(
      * jadi UI tidak perlu tahu siapa ketua.
      */
     onMemberToggle: (pendakiId: String, checked: Boolean) -> Unit = { _, _ -> },
-    onMemberNoteSave: (pendakiId: String, note: String) -> Unit = { _, _ -> }
+    onMemberNoteSave: (pendakiId: String, note: String) -> Unit = { _, _ -> },
+    onMemberNoteDiscard: (pendakiId: String) -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -174,10 +175,15 @@ internal fun PelacakanJejakLocationDetailScreen(
                     onToggle = { checked -> onMemberToggle(member.pendakiId, checked) },
                     noteKey = "$noteScopeKey:${member.pendakiId}",
                     note = member.note,
+                    notePending = member.notePending,
                     noteSaving = savingNoteKey == "$noteScopeKey:${member.pendakiId}",
                     noteEditable = !readOnly && !isMarkingMember && (bisaUbahKehadiran || member.pendakiId == myPendakiId),
-                    noteError = noteError.takeIf { noteErrorKey == "$noteScopeKey:${member.pendakiId}" },
+                    noteError = noteError.takeIf { noteErrorKey == "$noteScopeKey:${member.pendakiId}" }
+                        ?: member.noteRejectedReason,
+                    noteRejected = member.noteRejectedReason != null,
+                    conflictServerNote = member.conflictServerNote,
                     onNoteSave = { onMemberNoteSave(member.pendakiId, it) },
+                    onDiscardRejected = { onMemberNoteDiscard(member.pendakiId) },
                 )
                 if (index != members.lastIndex) {
                     Spacer(Modifier.height(10.dp))
@@ -390,10 +396,14 @@ private fun MemberCheckCard(
     onToggle: (Boolean) -> Unit,
     noteKey: String,
     note: String,
+    notePending: Boolean = false,
     noteSaving: Boolean,
     noteEditable: Boolean,
     noteError: String?,
-    onNoteSave: (String) -> Unit
+    noteRejected: Boolean = false,
+    conflictServerNote: String? = null,
+    onNoteSave: (String) -> Unit,
+    onDiscardRejected: () -> Unit = {}
 ) {
     var noteDraft by rememberSaveable(noteKey, note) { mutableStateOf(note) }
     // `checked` tetap dibaca dari parameter (sumber = server), bukan disalin ke state lokal.
@@ -445,13 +455,41 @@ private fun MemberCheckCard(
                         }
                     }
                 )
-                if (noteDraft.trim() != note || noteSaving) {
-                    TextButton(onClick = { onNoteSave(noteDraft) }, enabled = noteEditable && !noteSaving,
-                        modifier = Modifier.align(Alignment.End)) {
-                        if (noteSaving) ProcessIndicator("Menyimpan...") else Text("Simpan")
+                val showSave = noteDraft.trim() != note || noteSaving || noteRejected
+                if (showSave) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (noteRejected && conflictServerNote != null && !noteSaving) {
+                            TextButton(onClick = onDiscardRejected, enabled = noteEditable) {
+                                Text("Gunakan versi server", color = JejakTextSecondary, fontSize = 12.sp)
+                            }
+                        }
+                        TextButton(onClick = { onNoteSave(noteDraft) }, enabled = noteEditable && !noteSaving) {
+                            if (noteSaving) ProcessIndicator("Menyimpan...")
+                            else Text(if (noteRejected && noteDraft.trim() == note) "Simpan Ulang" else "Simpan")
+                        }
                     }
                 }
+                if (notePending) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "◷ Catatan menunggu sinkronisasi",
+                        color = Color(0xFFB26A00),
+                        fontSize = 12.sp
+                    )
+                }
                 noteError?.let { Text(it, color = Color(0xFFCF372B), fontSize = 12.sp) }
+                if (noteRejected && conflictServerNote != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Versi server terbaru: \"${conflictServerNote.ifBlank { "(kosong)" }}\"",
+                        color = JejakTextSecondary,
+                        fontSize = 12.sp
+                    )
+                }
             }
             if (processing) {
                 ProcessIndicator(if (checked) "Membatalkan…" else "Mencatat…")

@@ -112,6 +112,7 @@ class MainActivity : AppCompatActivity() {
         if (!WarningMonitoring.running.value) startWarningMonitoring()
         if (!UserPreference(this).getToken().isNullOrBlank()) {
             TicketReminderScheduler.schedule(this)
+            SyncScheduler(applicationContext).scheduleCheckpointSync()
             SyncScheduler(applicationContext).scheduleDisasterReportSync()
             disasterReportViewModel.observeReports(UserPreference(this).getToken().orEmpty())
         }

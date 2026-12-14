@@ -13,14 +13,19 @@ internal object TrackingProgressUiMapper {
         postId: Int?,
         phase: String?,
         localMarks: List<LocalMemberMark> = emptyList(),
-        notes: List<com.dicoding.gunungkerinci.model.CheckpointMemberNote> = emptyList()
+        notes: List<com.dicoding.gunungkerinci.model.CheckpointMemberNote> = emptyList(),
+        localNotes: List<LocalMemberNote> = emptyList()
     ): List<JejakMemberUi> {
         val marksForPost = if (postId == null) emptyList()
         else localMarks.filter { it.postId == postId && it.phase == phase }
+        val localNotesForPost = if (postId == null || phase == null) emptyList()
+        else localNotes.filter { it.postId == postId && it.phase == phase }
         return hikers.map { hiker ->
             val serverChecked = postId != null && phase != null &&
                 hiker.visits.any { it.postId == postId && it.phase == phase && it.completed }
             val localMark = marksForPost.firstOrNull { it.pendakiId == hiker.pendakiId }
+            val localNote = localNotesForPost.firstOrNull { it.pendakiId == hiker.pendakiId }
+            val serverNote = notes.firstOrNull { it.pendakiId == hiker.pendakiId && it.postId == postId && it.phase == phase }
             JejakMemberUi(
                 pendakiId = hiker.pendakiId,
                 name = hiker.nama,
@@ -28,7 +33,12 @@ internal object TrackingProgressUiMapper {
                 pending = localMark?.pending == true,
                 isLeader = hiker.isLeader,
                 trackingPhase = hiker.trackingPhase,
-                note = notes.firstOrNull { it.pendakiId == hiker.pendakiId && it.postId == postId && it.phase == phase }?.note.orEmpty(),
+                note = localNote?.note ?: serverNote?.note.orEmpty(),
+                notePending = localNote?.pending == true,
+                noteRejectedReason = localNote?.rejectedReason,
+                conflictServerNote = if (localNote?.rejectedReason != null && serverNote != null && serverNote.note != localNote.note) {
+                    serverNote.note
+                } else null,
                 checkedAt = hiker.visits.firstOrNull { it.postId == postId && it.phase == phase && it.completed }?.checkedAt
             )
         }

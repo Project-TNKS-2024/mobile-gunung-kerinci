@@ -105,7 +105,11 @@ class JejakFragment : Fragment() {
                     checkpointLogDao = database.checkpointLogDao()
                 ),
                 checkpointQrRepository = CheckpointQrRepository(api),
-                trackingProgressRepository = TrackingProgressRepository(api, sessionStore),
+                trackingProgressRepository = TrackingProgressRepository(
+                    api = api,
+                    sessionStore = sessionStore,
+                    pendingNoteDao = database.pendingCheckpointMemberNoteDao()
+                ),
                 gpsCheckInRepository = GpsCheckInRepository(api),
                 manualCheckInRepository = ManualCheckInRepository(api),
                 syncScheduler = SyncScheduler(requireContext())
@@ -175,6 +179,7 @@ class JejakFragment : Fragment() {
                     onCheckInResultHandled = viewModel::clearCheckInNavigation,
                     // Ketua tim menandai kehadiran anggota pada pos + fase yang sedang dibuka (US-05).
                     onMemberNoteSave = viewModel::saveMemberNote,
+                    onMemberNoteDiscard = viewModel::discardRejectedMemberNote,
                     onMemberToggle = { pendakiId, checked, postId, phase ->
                         viewModel.tandaiKehadiranAnggota(pendakiId, checked, postId, phase)
                     }

@@ -158,7 +158,8 @@ internal fun PelacakanJejakScreen(
     onCheckInResultHandled: () -> Unit = {},
     /** Ketua tim menandai/membatalkan kehadiran anggota pada pos + fase yang sedang dibuka. */
     onMemberToggle: (pendakiId: String, checked: Boolean, postId: Int?, phase: String?) -> Unit = { _, _, _, _ -> },
-    onMemberNoteSave: (String, String, Int?, String?) -> Unit = { _, _, _, _ -> }
+    onMemberNoteSave: (String, String, Int?, String?) -> Unit = { _, _, _, _ -> },
+    onMemberNoteDiscard: (String, Int?, String?) -> Unit = { _, _, _ -> }
 ) {
     var screenState by rememberSaveable { mutableStateOf(if (uiState.isHistory) JejakScreenState.Timeline else JejakScreenState.Ticket) }
     var selectedVisitKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -404,7 +405,8 @@ internal fun PelacakanJejakScreen(
                         posDiBuka,
                         faseDiBuka,
                         uiState.localMemberMarks,
-                        uiState.memberNotes
+                        uiState.memberNotes,
+                        uiState.localMemberNotes
                     ),
                     myPendakiId = uiState.myPendakiId,
                     bisaUbahKehadiran = bisaUbahKehadiran,
@@ -433,7 +435,8 @@ internal fun PelacakanJejakScreen(
                     onMemberToggle = { pendakiId, checked ->
                         onMemberToggle(pendakiId, checked, posDiBuka, faseDiBuka)
                     },
-                    onMemberNoteSave = { pendakiId, note -> onMemberNoteSave(pendakiId, note, posDiBuka, faseDiBuka) }
+                    onMemberNoteSave = { pendakiId, note -> onMemberNoteSave(pendakiId, note, posDiBuka, faseDiBuka) },
+                    onMemberNoteDiscard = { pendakiId -> onMemberNoteDiscard(pendakiId, posDiBuka, faseDiBuka) }
                 )
             }
         }

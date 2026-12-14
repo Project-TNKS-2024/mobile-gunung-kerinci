@@ -127,7 +127,19 @@ internal data class JejakMemberUi(
     val isLeader: Boolean = false,
     val trackingPhase: String? = null,
     val note: String = "",
+    val notePending: Boolean = false,
+    val noteRejectedReason: String? = null,
+    val conflictServerNote: String? = null,
     val checkedAt: String? = null
+)
+
+internal data class LocalMemberNote(
+    val postId: Int,
+    val pendakiId: String,
+    val phase: String,
+    val note: String,
+    val pending: Boolean,
+    val rejectedReason: String? = null
 )
 
 /**

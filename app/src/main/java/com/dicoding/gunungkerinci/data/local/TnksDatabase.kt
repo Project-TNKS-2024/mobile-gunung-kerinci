@@ -8,6 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dicoding.gunungkerinci.data.local.checkpoint.CheckpointLogDao
 import com.dicoding.gunungkerinci.data.local.checkpoint.CheckpointLogEntity
+import com.dicoding.gunungkerinci.data.local.checkpoint.PendingCheckpointMemberNoteDao
+import com.dicoding.gunungkerinci.data.local.checkpoint.PendingCheckpointMemberNoteEntity
 import com.dicoding.gunungkerinci.data.local.checkpoint.TrackingPostDao
 import com.dicoding.gunungkerinci.data.local.checkpoint.TrackingPostEntity
 import com.dicoding.gunungkerinci.data.local.disaster.PendingDisasterReportDao
@@ -26,6 +28,7 @@ import com.dicoding.gunungkerinci.data.local.warning.PeringatanDiniMetaEntity
     entities = [
         TrackingPostEntity::class,
         CheckpointLogEntity::class,
+        PendingCheckpointMemberNoteEntity::class,
         PendingSosEntity::class,
         PendingChatEntity::class,
 //        PendingEmergencyMessageEntity::class,
@@ -33,12 +36,13 @@ import com.dicoding.gunungkerinci.data.local.warning.PeringatanDiniMetaEntity
         PeringatanDiniEntity::class,
         PeringatanDiniMetaEntity::class
     ],
-    version = 23,
+    version = 24,
     exportSchema = false
 )
 abstract class TnksDatabase : RoomDatabase() {
     abstract fun trackingPostDao(): TrackingPostDao
     abstract fun checkpointLogDao(): CheckpointLogDao
+    abstract fun pendingCheckpointMemberNoteDao(): PendingCheckpointMemberNoteDao
     abstract fun pendingSosDao(): PendingSosDao
     abstract fun pendingChatDao(): PendingChatDao
 //    abstract fun pendingEmergencyMessageDao(): PendingEmergencyMessageDao
@@ -46,6 +50,29 @@ abstract class TnksDatabase : RoomDatabase() {
     abstract fun peringatanDiniDao(): PeringatanDiniDao
 
     companion object {
+        internal val CHECKPOINT_MEMBER_NOTE_MIGRATION = object : Migration(23, 24) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS `pending_checkpoint_member_notes` (
+                        `id` TEXT NOT NULL,
+                        `owner_key` TEXT NOT NULL,
+                        `id_booking` TEXT NOT NULL,
+                        `id_pendaki` TEXT NOT NULL,
+                        `id_post` INTEGER NOT NULL,
+                        `phase` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `base_version` INTEGER NOT NULL,
+                        `id_client_event` TEXT NOT NULL,
+                        `revision` INTEGER NOT NULL,
+                        `updated_at` INTEGER NOT NULL,
+                        `sync_status` TEXT NOT NULL,
+                        `retry_count` INTEGER NOT NULL,
+                        `rejection_reason` TEXT,
+                        PRIMARY KEY(`id`)
+                    )"""
+                )
+            }
+        }
         internal val CHECKPOINT_QR_MIGRATION = object : Migration(22, 23) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE checkpoint_logs ADD COLUMN qr_code_value TEXT")
@@ -235,6 +262,7 @@ abstract class TnksDatabase : RoomDatabase() {
                     .addMigrations(CONSISTENT_COLUMN_NAMES_MIGRATION)
                     .addMigrations(CLIENT_EVENT_PREFIX_MIGRATION)
                     .addMigrations(CHECKPOINT_QR_MIGRATION)
+                    .addMigrations(CHECKPOINT_MEMBER_NOTE_MIGRATION)
                     .fallbackToDestructiveMigration()
                     .build().also { INSTANCE = it }
             }

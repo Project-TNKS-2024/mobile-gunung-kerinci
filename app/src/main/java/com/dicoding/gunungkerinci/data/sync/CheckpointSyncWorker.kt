@@ -8,6 +8,8 @@ import com.dicoding.gunungkerinci.data.local.checkpoint.CheckpointLogEntity
 import com.dicoding.gunungkerinci.data.local.sync.SyncDefaults
 import com.dicoding.gunungkerinci.data.local.sync.SyncStatus
 import com.dicoding.gunungkerinci.data.repository.CheckpointSessionStore
+import com.dicoding.gunungkerinci.data.repository.SosSessionStore
+import com.dicoding.gunungkerinci.data.repository.TrackingProgressRepository
 import com.dicoding.gunungkerinci.data.repository.isoWib
 import com.dicoding.gunungkerinci.model.CheckpointQrRequest
 import com.dicoding.gunungkerinci.model.ManualCheckInRequest
@@ -33,7 +35,9 @@ class CheckpointSyncWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val dao = TnksDatabase.getInstance(applicationContext).checkpointLogDao()
+        val db = TnksDatabase.getInstance(applicationContext)
+        val dao = db.checkpointLogDao()
+        val noteDao = db.pendingCheckpointMemberNoteDao()
         dao.resetStuckSyncing()
         val bookingId = inputData.getString(SyncDefaults.BOOKING_ID).orEmpty()
 
@@ -49,17 +53,31 @@ class CheckpointSyncWorker(
                 )
             )
 
-        if (antrean.isEmpty()) return Result.success()
-
         val token = UserPreference(applicationContext).getToken().orEmpty()
-        if (token.isBlank()) return Result.retry()
+        if (token.isBlank()) {
+            return if (antrean.isEmpty()) Result.success() else Result.retry()
+        }
 
         val api = ApiConfig.getApiService(applicationContext)
         var masihAdaSisa = false
         val sessions = CheckpointSessionStore(applicationContext)
+        val progressRepo = TrackingProgressRepository(api, sessions, noteDao)
+        val sosSessions = SosSessionStore(applicationContext)
+        val resolvedOwner = sosSessions.resolveOwner(token, api)
+        if (resolvedOwner != null) {
+            noteDao.bindOwner(progressRepo.tokenOwner(token), resolvedOwner)
+        }
+        val owners = listOfNotNull(resolvedOwner, progressRepo.tokenOwner(token)).distinct()
+        val pendingNotes = noteDao.getPendingSync(owners)
+            .filter { it.retryCount < SyncDefaults.MAX_RETRY }
+            .filter { bookingId.isBlank() || it.bookingId == bookingId }
+
+        if (antrean.isEmpty() && pendingNotes.isEmpty()) return Result.success()
+
         // Cache keys include the login token. Old-account events must not be sent as
         // the next person who logs in, even when the worker survives logout.
-        val bookings = antrean.map { it.bookingId }.distinct().associateWith { id ->
+        val allBookingIds = (antrean.map { it.bookingId } + pendingNotes.map { it.bookingId }).distinct()
+        val bookings = allBookingIds.associateWith { id ->
             sessions.readProgress(token, id) ?: runCatching {
                 val response = api.getTrackingProgress("Bearer ${token.removePrefix("Bearer ")}", id)
                 if (response.code() == 401 || response.code() == 408 || response.code() == 429 || response.code() >= 500) {
@@ -125,6 +143,24 @@ class CheckpointSyncWorker(
                 is CheckpointSyncResult.Rejected -> dao.markPermanentFailure(log.id)
                 is CheckpointSyncResult.WaitingForSummit -> dao.markPermanentFailure(log.id)
             }
+        }
+
+        val noteCoordinator = MemberNoteSyncCoordinator(
+            api = api,
+            noteDao = noteDao,
+            localLogsProvider = { id -> dao.getByBooking(id) },
+            progressProvider = { id -> bookings[id] },
+            onSyncedNote = { id, saved ->
+                sessions.readProgress(token, id)?.let { cached ->
+                    sessions.saveProgress(
+                        token, id,
+                        cached.copy(memberNotes = cached.memberNotes.orEmpty().filter { it.key != saved.key } + saved)
+                    )
+                }
+            }
+        )
+        if (noteCoordinator.sync(token, owners, bookingId)) {
+            masihAdaSisa = true
         }
 
         return if (masihAdaSisa) Result.retry() else Result.success()

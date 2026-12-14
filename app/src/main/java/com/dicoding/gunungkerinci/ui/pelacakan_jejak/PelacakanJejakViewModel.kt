@@ -54,10 +54,13 @@ internal class PelacakanJejakViewModel(
     private var currentBookingId: String = ""
     private var currentPendakiId: String = ""
     private var checkpointLogsJob: Job? = null
+    private var pendingNotesJob: Job? = null
 
     fun showNoActiveHike() {
         checkpointLogsJob?.cancel()
         checkpointLogsJob = null
+        pendingNotesJob?.cancel()
+        pendingNotesJob = null
         loadedPosts = emptyList()
         serverHikers = emptyList()
         currentGateId = 0
@@ -76,6 +79,7 @@ internal class PelacakanJejakViewModel(
                 myPendakiId = null,
                 progressHikers = emptyList(),
                 localMemberMarks = emptyList(),
+                localMemberNotes = emptyList(),
                 loadedPosts = emptyList(),
                 trackingPhase = TrackingPhase.NAIK.serialized,
                 nextVisitKey = null,
@@ -259,7 +263,8 @@ internal class PelacakanJejakViewModel(
         viewModelScope.launch {
             try {
                 val dibuka = trackingRepository.resetRetriableFailures(bookingId)
-                if (dibuka > 0) syncScheduler?.scheduleCheckpointSync(bookingId)
+                val catatanDibuka = trackingProgressRepository.resetRetriableNoteFailures(token, bookingId)
+                if (dibuka > 0 || catatanDibuka > 0) syncScheduler?.scheduleCheckpointSync(bookingId)
 
                 _uiState.update { it.copy(isLoadingProgress = true, progressErrorMessage = null) }
                 trackingProgressRepository.getProgress(token, bookingId)
@@ -603,26 +608,151 @@ internal class PelacakanJejakViewModel(
         val key = "$phase:$postId:$pendakiId"
         val bookingId = currentBookingId
         val token = currentToken
+        val trimmed = note.trim().take(500)
+        val baseVersion = state.memberNotes.firstOrNull { it.key == key }?.version ?: 0
         _uiState.update { it.copy(savingMemberNoteKey = key, memberNoteErrorKey = null, memberNoteError = null) }
         viewModelScope.launch {
             try {
-                val request = com.dicoding.gunungkerinci.model.SaveCheckpointMemberNoteRequest(pendakiId, postId, phase, note.trim())
+                // Jika ketua mencatat untuk anggota lain saat check-in ketua masih antre lokal,
+                // langsung simpan catatan lokal agar tersinkron berurutan setelah check-in ketua.
+                val leaderWaiting = pendakiId != currentPendakiId &&
+                    hasPendingLeaderCheckIn(bookingId, postId, phase)
+                if (leaderWaiting) {
+                    val savedLocal = trackingProgressRepository.saveMemberNoteLocal(
+                        token, bookingId, pendakiId, postId, phase, trimmed, baseVersion
+                    )
+                    if (savedLocal != null) {
+                        syncScheduler?.scheduleCheckpointSync(bookingId)
+                        if (currentBookingId == bookingId) _uiState.update {
+                            it.copy(
+                                localMemberNotes = it.localMemberNotes.filterNot { old ->
+                                    old.pendakiId == pendakiId && old.postId == postId && old.phase == phase
+                                } + LocalMemberNote(postId, pendakiId, phase, savedLocal.note, pending = true)
+                            )
+                        }
+                        return@launch
+                    }
+                }
+
+                val request = com.dicoding.gunungkerinci.model.SaveCheckpointMemberNoteRequest(
+                    pendakiId = pendakiId,
+                    postId = postId,
+                    phase = phase,
+                    note = trimmed,
+                    clientEventId = UUID.randomUUID().toString(),
+                    baseVersion = baseVersion
+                )
                 trackingProgressRepository.saveMemberNote(token, bookingId, request)
                     .onSuccess { saved ->
                         if (currentBookingId == bookingId) _uiState.update {
-                            it.copy(memberNotes = it.memberNotes.filter { old -> old.key != saved.key } + saved)
+                            it.copy(
+                                memberNotes = it.memberNotes.filter { old -> old.key != saved.key } + saved,
+                                localMemberNotes = it.localMemberNotes.filterNot { old ->
+                                    old.pendakiId == pendakiId && old.postId == postId && old.phase == phase
+                                }
+                            )
                         }
                     }
                     .onFailure { error ->
                         if (error is kotlinx.coroutines.CancellationException) throw error
-                        if (currentBookingId == bookingId) _uiState.update {
-                            it.copy(memberNoteErrorKey = key, memberNoteError = error.message ?: "Catatan belum tersimpan. Coba simpan lagi.")
+                        if (shouldQueueMemberNote(error, bookingId, postId, phase, pendakiId)) {
+                            val savedLocal = trackingProgressRepository.saveMemberNoteLocal(
+                                token, bookingId, pendakiId, postId, phase, trimmed, baseVersion
+                            )
+                            if (savedLocal != null) {
+                                syncScheduler?.scheduleCheckpointSync(bookingId)
+                                if (currentBookingId == bookingId) _uiState.update {
+                                    it.copy(
+                                        localMemberNotes = it.localMemberNotes.filterNot { old ->
+                                            old.pendakiId == pendakiId && old.postId == postId && old.phase == phase
+                                        } + LocalMemberNote(postId, pendakiId, phase, savedLocal.note, pending = true)
+                                    )
+                                }
+                                return@onFailure
+                            }
+                        }
+                        val isConflict = error is CheckpointApiException && error.code == "MEMBER_NOTE_CONFLICT"
+                        val errMsg = error.message ?: "Catatan belum tersimpan. Coba simpan lagi."
+                        if (isConflict) {
+                            // Simpan teks pengguna sebagai REJECTED lokal agar tidak terhapus
+                            // saat loadProgress() memperbarui data server & baseVersion terbaru.
+                            val savedRejected = trackingProgressRepository.saveRejectedMemberNoteLocal(
+                                token, bookingId, pendakiId, postId, phase, trimmed, baseVersion, errMsg
+                            )
+                            if (currentBookingId == bookingId) _uiState.update {
+                                it.copy(
+                                    memberNoteErrorKey = key,
+                                    memberNoteError = errMsg,
+                                    localMemberNotes = it.localMemberNotes.filterNot { old ->
+                                        old.pendakiId == pendakiId && old.postId == postId && old.phase == phase
+                                    } + LocalMemberNote(
+                                        postId = postId,
+                                        pendakiId = pendakiId,
+                                        phase = phase,
+                                        note = savedRejected?.note ?: trimmed,
+                                        pending = false,
+                                        rejectedReason = errMsg
+                                    )
+                                )
+                            }
+                            if (currentBookingId == bookingId) {
+                                loadProgress(token, bookingId)
+                            }
+                        } else if (currentBookingId == bookingId) {
+                            _uiState.update {
+                                it.copy(
+                                    memberNoteErrorKey = key,
+                                    memberNoteError = errMsg
+                                )
+                            }
                         }
                     }
             } finally {
                 if (currentBookingId == bookingId) _uiState.update { it.copy(savingMemberNoteKey = null) }
             }
         }
+    }
+
+    fun discardRejectedMemberNote(pendakiId: String, postId: Int?, phase: String?) {
+        val bookingId = currentBookingId
+        if (bookingId.isBlank() || postId == null || phase == null) return
+        val key = "$phase:$postId:$pendakiId"
+        viewModelScope.launch {
+            trackingProgressRepository.deletePendingMemberNote(bookingId, pendakiId, postId, phase)
+            if (currentBookingId == bookingId) {
+                _uiState.update {
+                    it.copy(
+                        localMemberNotes = it.localMemberNotes.filterNot { old ->
+                            old.pendakiId == pendakiId && old.postId == postId && old.phase == phase
+                        },
+                        memberNoteErrorKey = if (it.memberNoteErrorKey == key) null else it.memberNoteErrorKey,
+                        memberNoteError = if (it.memberNoteErrorKey == key) null else it.memberNoteError
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun hasPendingLeaderCheckIn(bookingId: String, postId: Int, phase: String): Boolean {
+        if (currentPendakiId.isBlank()) return false
+        return trackingRepository.getCheckpointLogs(bookingId).any {
+            it.pendakiId == currentPendakiId && it.postId == postId && it.phase == phase &&
+                it.syncStatus != SyncStatus.SENT.name && it.syncStatus != SyncStatus.REJECTED.name && it.retryCount < 99
+        }
+    }
+
+    private suspend fun shouldQueueMemberNote(
+        error: Throwable,
+        bookingId: String,
+        postId: Int,
+        phase: String,
+        pendakiId: String
+    ): Boolean {
+        if (isNetworkError(error)) return true
+        if (error !is CheckpointApiException) return false
+        if (error.httpStatus == 408 || error.httpStatus == 429 || error.httpStatus >= 500) return true
+        return error.httpStatus == 403 && pendakiId != currentPendakiId &&
+            hasPendingLeaderCheckIn(bookingId, postId, phase)
     }
 
     private fun batalkanKehadiranAnggota(pendakiId: String, postId: Int, phase: String) {
@@ -948,6 +1078,41 @@ internal class PelacakanJejakViewModel(
                         refreshLocalMemberMarks(logs)
                         rebuildTimeline(logs)
                     }
+                }
+        }
+        observePendingMemberNotes(currentToken, bookingId)
+    }
+
+    private fun observePendingMemberNotes(token: String, bookingId: String) {
+        pendingNotesJob?.cancel()
+        pendingNotesJob = null
+        if (token.isBlank() || bookingId.isBlank()) return
+        pendingNotesJob = viewModelScope.launch {
+            var previousPendingCount = 0
+            trackingProgressRepository.observePendingMemberNotes(token, bookingId)
+                .distinctUntilChanged()
+                .catch { /* Jangan ganggu timeline bila observer catatan gagal */ }
+                .collect { items ->
+                    if (currentBookingId != bookingId) return@collect
+                    val mapped = items.map { entity ->
+                        val pending = entity.syncStatus != SyncStatus.SENT.name &&
+                            entity.syncStatus != SyncStatus.REJECTED.name &&
+                            entity.retryCount < 99
+                        LocalMemberNote(
+                            postId = entity.postId,
+                            pendakiId = entity.pendakiId,
+                            phase = entity.phase,
+                            note = entity.note,
+                            pending = pending,
+                            rejectedReason = if (entity.syncStatus == SyncStatus.REJECTED.name) entity.rejectionReason else null
+                        )
+                    }
+                    val currentPendingCount = mapped.count { it.pending }
+                    _uiState.update { it.copy(localMemberNotes = mapped) }
+                    if (currentPendingCount < previousPendingCount && currentToken.isNotBlank()) {
+                        loadProgress(currentToken, bookingId)
+                    }
+                    previousPendingCount = currentPendingCount
                 }
         }
     }

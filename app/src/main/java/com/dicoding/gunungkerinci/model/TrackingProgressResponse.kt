@@ -71,6 +71,7 @@ data class CheckpointMemberNote(
     @SerializedName(value = "id_post", alternate = ["post_id"]) val postId: Int,
     @SerializedName("phase") val phase: String,
     @SerializedName("note") val note: String,
+    @SerializedName("version") val version: Int = 0,
     @SerializedName("updated_at") val updatedAt: String? = null,
     @SerializedName("id_booking") val bookingId: String? = null
 ) {
@@ -81,5 +82,7 @@ data class SaveCheckpointMemberNoteRequest(
     @SerializedName("id_pendaki") val pendakiId: String,
     @SerializedName("id_post") val postId: Int,
     @SerializedName("phase") val phase: String,
-    @SerializedName("note") val note: String
+    @SerializedName("note") val note: String,
+    @SerializedName("id_client_event") val clientEventId: String? = null,
+    @SerializedName("base_version") val baseVersion: Int? = null
 )
