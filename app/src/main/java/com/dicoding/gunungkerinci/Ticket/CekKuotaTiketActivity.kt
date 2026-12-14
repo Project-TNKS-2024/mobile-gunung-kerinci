@@ -19,7 +19,13 @@ import com.dicoding.gunungkerinci.model.CreateBookingRequest
 import com.dicoding.gunungkerinci.network.ApiConfig
 import kotlinx.coroutines.launch
 import android.util.Log
+import com.dicoding.gunungkerinci.R
 import com.dicoding.gunungkerinci.model.TiketPendaki
+import com.dicoding.gunungkerinci.model.DetailTiketResponse
+import com.dicoding.gunungkerinci.model.GateKuota
+import com.dicoding.gunungkerinci.model.BookingBulanan
+import java.text.DateFormatSymbols
+
 
 class CekKuotaTiketActivity : AppCompatActivity() {
 
@@ -33,6 +39,9 @@ class CekKuotaTiketActivity : AppCompatActivity() {
 
     private var countWNA = 0
     private  var countWNI = 0
+
+    private var bookingIdUntukUpdate: String? = null
+    private var modeRebooking = false
 
     //================ API =================//
 
@@ -56,6 +65,16 @@ class CekKuotaTiketActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityCekKuotaTiketBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        //
+        bookingIdUntukUpdate = intent.getStringExtra("booking_id")
+        modeRebooking = intent.getBooleanExtra("mode_rebooking", false)
+
+        Log.d(
+            "REBOOKING",
+            "Mode: $modeRebooking | Booking ID: $bookingIdUntukUpdate"
+        )
+        //
 
         //tombol back
         binding.buttonBack.setOnClickListener {
@@ -133,6 +152,9 @@ class CekKuotaTiketActivity : AppCompatActivity() {
                         it.kategori_pendaki.equals("wna", true)
                     }
 
+                //
+                loadDetailTiketKuota(paketId ?: return@launch)
+
                 Log.d("BOOKING", "Paket = ${paket.nama}")
                 Log.d("BOOKING", "Harga WNI = $hargaWNI")
                 Log.d("BOOKING", "Harga WNA = $hargaWNA")
@@ -184,7 +206,9 @@ class CekKuotaTiketActivity : AppCompatActivity() {
                     wna = countWNA,
                     jenis_tiket = idPaket,
                     gerbang_masuk = idGateMasuk,
-                    gerbang_keluar = idGateKeluar
+                    gerbang_keluar = idGateKeluar,
+
+                    booking_id = if (modeRebooking) bookingIdUntukUpdate else null
                 )
 
                 Log.d("BOOKING", "Tanggal Masuk = $tanggalMasukApi")
@@ -754,4 +778,170 @@ class CekKuotaTiketActivity : AppCompatActivity() {
         binding.ttlHari.text = totalHari.toString()
         binding.ttlMalam.text = totalMalam.toString()
     }
+
+    //Kuota
+    private fun loadDetailTiketKuota(idPaket: Int) {
+        lifecycleScope.launch {
+            try {
+                val response = ApiConfig
+                    .getApiService(this@CekKuotaTiketActivity)
+                    .getDetailTiket(idPaket)
+
+                if (!response.isSuccessful) {
+                    Log.e(
+                        "KUOTA",
+                        "Gagal mengambil data kuota: ${response.code()}"
+                    )
+                    return@launch
+                }
+
+                val body = response.body()
+
+                if (body?.success != true) {
+                    Log.e("KUOTA", "Respons API tidak berhasil")
+                    return@launch
+                }
+
+                val data = body.data
+
+                tampilkanKuota(
+                    data.bookingBulanan,
+                    data.destinasi.gates.orEmpty()
+                )
+
+            } catch (e: Exception) {
+                Log.e("KUOTA", "Error: ${e.message}", e)
+
+                Toast.makeText(
+                    this@CekKuotaTiketActivity,
+                    "Gagal memuat informasi kuota",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+
+    private fun tampilkanKuota(
+        daftarBooking: List<BookingBulanan>,
+        daftarGateKuota: List<GateKuota>
+    ) {
+        val tanggalViews = listOf(
+            findViewById<TextView>(R.id.HT1),
+            findViewById<TextView>(R.id.HT2),
+            findViewById<TextView>(R.id.HT3),
+            findViewById<TextView>(R.id.HT4),
+            findViewById<TextView>(R.id.HT5),
+            findViewById<TextView>(R.id.HT6),
+            findViewById<TextView>(R.id.HT7)
+        )
+
+        val kuotaKTViews = listOf(
+            findViewById<TextView>(R.id.KuotaKT1),
+            findViewById<TextView>(R.id.KuotaKT2),
+            findViewById<TextView>(R.id.KuotaKT3),
+            findViewById<TextView>(R.id.KuotaKT4),
+            findViewById<TextView>(R.id.KuotaKT5),
+            findViewById<TextView>(R.id.KuotaKT6),
+            findViewById<TextView>(R.id.KuotaKT7)
+        )
+
+        val kuotaSSViews = listOf(
+            findViewById<TextView>(R.id.KuotaSS1),
+            findViewById<TextView>(R.id.KuotaSS2),
+            findViewById<TextView>(R.id.KuotaSS3),
+            findViewById<TextView>(R.id.KuotaSS4),
+            findViewById<TextView>(R.id.KuotaSS5),
+            findViewById<TextView>(R.id.KuotaSS6),
+            findViewById<TextView>(R.id.KuotaSS7)
+        )
+
+        val formatApi = SimpleDateFormat(
+            "yyyy-MM-dd",
+            Locale.getDefault()
+        )
+
+        val formatTampil = SimpleDateFormat(
+            "EEEE, dd-MM-yyyy",
+            Locale("id", "ID")
+        )
+
+        val gateKT = daftarGateKuota.firstOrNull {
+            it.nama.contains("Kersik Tuo", ignoreCase = true)
+        }
+
+        val gateSS = daftarGateKuota.firstOrNull {
+            it.nama.contains("Solok Selatan", ignoreCase = true)
+        }
+
+        if (gateKT == null || gateSS == null) {
+            Log.e("KUOTA", "Data gate Kersik Tuo atau Solok Selatan tidak ditemukan")
+            return
+        }
+
+        val bookingMap = daftarBooking.associateBy {
+            Pair(it.tanggal, it.idGate)
+        }
+
+        val kalender = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        for (i in 0 until 7) {
+
+            val tanggalApi = formatApi.format(kalender.time)
+
+            tanggalViews[i].text = formatTampil.format(kalender.time)
+
+            val bookingKT = bookingMap[
+                Pair(tanggalApi, gateKT.id)
+            ]
+
+            val bookingSS = bookingMap[
+                Pair(tanggalApi, gateSS.id)
+            ]
+
+            val terisiKT = bookingKT?.jumlahPendaki ?: 0
+            val terisiSS = bookingSS?.jumlahPendaki ?: 0
+
+            val sisaKT = (gateKT.maxPendakiHari - terisiKT)
+                .coerceAtLeast(0)
+
+            val sisaSS = (gateSS.maxPendakiHari - terisiSS)
+                .coerceAtLeast(0)
+
+            kuotaKTViews[i].apply {
+                text = terisiKT.toString()
+                setTextColor(
+                    getColor(
+                        if (terisiKT >= gateKT.maxPendakiHari) {
+                            R.color.red
+                        } else {
+                            R.color.black2
+                        }
+                    )
+                )
+            }
+
+            kuotaSSViews[i].apply {
+                text = terisiSS.toString()
+                setTextColor(
+                    getColor(
+                        if (terisiSS >= gateSS.maxPendakiHari) {
+                            R.color.red
+                        } else {
+                            R.color.black2
+                        }
+                    )
+                )
+            }
+
+            kalender.add(Calendar.DAY_OF_MONTH, 1)
+        }
+    }
+
+
 }

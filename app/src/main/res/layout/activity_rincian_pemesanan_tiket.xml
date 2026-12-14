@@ -929,69 +929,6 @@
 
                 </FrameLayout>
 
-                <androidx.constraintlayout.widget.Guideline
-                    android:id="@+id/lineTengahVer"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:layout_constraintGuide_end="197dp"
-                    android:orientation="vertical"/>
-
-                <LinearLayout
-                    android:id="@+id/btnSimpanDraft"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:orientation="horizontal"
-                    android:gravity="center"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:background="@drawable/border_blue"
-                    app:layout_constraintTop_toBottomOf="@id/btnBayar"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="@id/lineTengahVer"
-                    android:paddingTop="5dp"
-                    android:paddingBottom="5dp"
-                    android:layout_marginTop="20dp"
-                    android:layout_marginStart="15dp">
-
-                    <TextView
-                        android:id="@+id/textSimpanDarft"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/primary"
-                        android:text="Simpan Draft"
-                        android:textSize="16sp"
-                        android:fontFamily="@font/plus_jakarta_sans_bold" />
-
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btnBatalkan"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:orientation="horizontal"
-                    android:gravity="center"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:background="@drawable/border_red"
-                    app:layout_constraintTop_toBottomOf="@id/btnBayar"
-                    app:layout_constraintEnd_toEndOf="@id/lineTengahVer"
-                    app:layout_constraintStart_toStartOf="parent"
-                    android:paddingTop="5dp"
-                    android:paddingBottom="5dp"
-                    android:layout_marginTop="20dp"
-                    android:layout_marginEnd="15dp">
-
-                    <TextView
-                        android:id="@+id/textBatlkan"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/red"
-                        android:text="Batalkan"
-                        android:textSize="16sp"
-                        android:fontFamily="@font/plus_jakarta_sans_bold" />
-
-                </LinearLayout>
-
             </androidx.constraintlayout.widget.ConstraintLayout>
 
         </LinearLayout>

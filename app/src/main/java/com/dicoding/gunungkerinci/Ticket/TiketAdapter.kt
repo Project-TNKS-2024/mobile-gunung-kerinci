@@ -1,13 +1,18 @@
+
 package com.dicoding.gunungkerinci.Ticket
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
+import com.dicoding.gunungkerinci.R
 import com.dicoding.gunungkerinci.databinding.ItemTiketBinding
 import com.dicoding.gunungkerinci.model.BookingDetailData
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 class TiketAdapter(
     private val listTiket: List<BookingDetailData>,
@@ -26,35 +31,28 @@ class TiketAdapter(
                 ?.status
                 ?.lowercase()
 
-            binding.textStatusTiket.text = when (statusPembayaran) {
-                "pending" -> "Menunggu Pembayaran"
-                "failed" -> "Dibatalkan"
-                "success" -> getStatusTiket(data)
+            // Periksa apakah Draft sudah melewati 24 jam
+            val draftKedaluwarsa = isDraftPaymentExpired(data)
+
+            binding.textStatusTiket.text = when {
+                // Draft pembayaran sudah melewati 24 jam
+                draftKedaluwarsa -> "Dibatalkan"
+
+                statusPembayaran == "pending" -> "Menunggu Konfirmasi"
+                statusPembayaran == "failed" -> "Dibatalkan"
+                statusPembayaran == "success" -> getStatusTiket(data)
 
                 else -> {
                     if (
                         data.status_pembayaran == 0 &&
                         data.pembayaran.isNullOrEmpty()
                     ) {
-                        "Belum Bayar"
+                        "Selesaikan Pendaftaran"
                     } else {
                         "-"
                     }
                 }
             }
-            /*
-            val statusPembayaran = data.pembayaran
-                ?.lastOrNull()
-                ?.status
-                ?.lowercase()
-
-            binding.textStatusTiket.text = when (statusPembayaran) {
-                "pending" -> "Menunggu Pembayaran"
-                "failed" -> "Dibatalkan"
-                "success" -> getStatusTiket(data)
-                else -> "-"
-            }
-             */
 
             // Tanggal booking
             binding.tanggalBooking.text =
@@ -68,20 +66,217 @@ class TiketAdapter(
                 formatTanggal(data.tanggal_keluar)
 
             // Jumlah pendaki
-            val jumlahPendaki = data.pendakis.size
-
             binding.jumlahPendaki.text =
-                jumlahPendaki.toString()
+                data.pendakis.size.toString()
 
             // Total pembayaran
             binding.Total.text =
                 formatRupiah(data.total_pembayaran)
 
+            // Card Info Tiket
+            aturCardInfoTiket(data)
+
+            // Klik card tiket
             binding.root.setOnClickListener {
                 onItemClick(data)
             }
         }
+
+        private fun aturCardInfoTiket(data: BookingDetailData) {
+
+            // Sembunyikan terlebih dahulu agar tidak terjadi
+            // tampilan Card Info yang tertinggal akibat RecyclerView.
+            binding.cardInfoTiket.visibility = View.GONE
+
+            val uniqueCode = data.unique_code
+
+            val pembayaranTerakhir = data.pembayaran
+                ?.lastOrNull()
+
+            val statusPembayaran = pembayaranTerakhir
+                ?.status
+                ?.lowercase()
+
+            val buktiPembayaran = pembayaranTerakhir
+                ?.bukti_pembayaran
+
+
+            // KONDISI KHUSUS:
+            // Draft pembayaran sudah melewati 24 jam
+            // dan belum mengunggah bukti pembayaran.
+            if (isDraftPaymentExpired(data)) {
+
+                binding.cardInfoTiket.setBackgroundResource(
+                    R.drawable.border_bgbatal
+                )
+
+                binding.backgroundInfoTiket.setBackgroundResource(
+                    R.drawable.border_batal
+                )
+
+                binding.iconInfoTiket.setImageResource(
+                    R.drawable.ic_batal
+                )
+
+                binding.textInfoTiket.text =
+                    "Masa pembayaran telah habis"
+
+                binding.cardInfoTiket.visibility = View.VISIBLE
+
+                return
+            }
+
+
+            // KONDISI 1:
+            // Tiket sudah disetujui dan memiliki unique_code.
+            if (!uniqueCode.isNullOrBlank()) {
+
+                binding.cardInfoTiket.setBackgroundResource(
+                    R.drawable.border_bgdownsuk
+                )
+
+                binding.backgroundInfoTiket.setBackgroundResource(
+                    R.drawable.border_sukses
+                )
+
+                binding.iconInfoTiket.setImageResource(
+                    R.drawable.ic_check
+                )
+
+                binding.textInfoTiket.text =
+                    "Kode Tiket: $uniqueCode"
+
+                binding.cardInfoTiket.visibility = View.VISIBLE
+
+                return
+            }
+
+            // KONDISI 2:
+            // Booking sudah mengunggah bukti pembayaran
+            // dan sedang menunggu konfirmasi admin.
+            val menungguKonfirmasiAdmin =
+                data.status_booking == 3 &&
+                        statusPembayaran == "pending" &&
+                        !buktiPembayaran.isNullOrBlank()
+
+            if (menungguKonfirmasiAdmin) {
+                binding.cardInfoTiket.visibility = View.GONE
+                return
+            }
+
+            // KONDISI 3:
+            // Draft pada tahap pengisian data pendaki.
+            if (data.status_booking == 1 || data.status_booking == 2) {
+
+                val hariIni = SimpleDateFormat(
+                    "yyyy-MM-dd",
+                    Locale.getDefault()
+                ).format(Date())
+
+                val tanggalMasuk = data.tanggal_masuk
+
+                // Peringatan hanya muncul apabila tanggal masuk
+                // benar-benar sudah terlewati.
+                if (hariIni > tanggalMasuk) {
+
+                    binding.cardInfoTiket.setBackgroundResource(
+                        R.drawable.border_bgpastikan
+                    )
+
+                    binding.backgroundInfoTiket.setBackgroundResource(
+                        R.drawable.border_pastikan
+                    )
+
+                    binding.iconInfoTiket.setImageResource(
+                        R.drawable.ic_perhatikan
+                    )
+
+                    binding.textInfoTiket.text =
+                        "Tanggal masuk sudah tidak tersedia, silahkan ubah pesanan Anda"
+
+                    binding.cardInfoTiket.visibility = View.VISIBLE
+                } else {
+                    binding.cardInfoTiket.visibility = View.GONE
+                }
+
+                return
+            }
+
+            // Kondisi lain belum menampilkan Card Info.
+            binding.cardInfoTiket.visibility = View.GONE
+        }
     }
+
+
+    private fun isDraftPaymentExpired(
+        data: BookingDetailData
+    ): Boolean {
+
+        // Hanya berlaku untuk booking tahap pembayaran
+        if (data.status_booking != 3) return false
+
+        // Jangan kedaluwarsa jika bukti pembayaran sudah diunggah
+        val buktiPembayaran = data.pembayaran
+            ?.lastOrNull()
+            ?.bukti_pembayaran
+
+        if (!buktiPembayaran.isNullOrBlank()) return false
+
+        // Waktu awal penyimpanan Draft
+        val draftPaymentAt = data.draft_payment_at
+            ?: return false
+
+        val waktuDraft = parseDraftPaymentTime(draftPaymentAt)
+            ?: return false
+
+        val batasWaktu = waktuDraft + (24 * 60 * 60 * 1000L)
+
+        return System.currentTimeMillis() >= batasWaktu
+    }
+
+    private fun parseDraftPaymentTime(
+        value: String
+    ): Long? {
+
+        return try {
+
+            /*
+             * Format API:
+             * 2026-12-12T14:43:54.930118Z
+             *
+             * atau:
+             * 2026-12-12 14:43:54
+             *
+             * Waktu dari server diinterpretasikan sebagai UTC.
+             */
+
+            val tanggal = value
+                .trim()
+                .replace("T", " ")
+                .substring(0, 19)
+
+            val formatter = SimpleDateFormat(
+                "yyyy-MM-dd HH:mm:ss",
+                Locale.US
+            ).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+                isLenient = false
+            }
+
+            formatter.parse(tanggal)?.time
+
+        } catch (e: Exception) {
+
+            android.util.Log.e(
+                "DRAFT_TIMER",
+                "Gagal membaca waktu Draft: $value",
+                e
+            )
+
+            null
+        }
+    }
+
 
     override fun onCreateViewHolder(
         parent: ViewGroup,
@@ -108,28 +303,34 @@ class TiketAdapter(
         return listTiket.size
     }
 
-    private fun getStatusTiket(data: BookingDetailData): String {
+    /*private fun getStatusTiket(data: BookingDetailData): String {
 
-        val tanggalMasuk = data.tanggal_masuk ?: return "Disetujui"
-        val tanggalKeluar = data.tanggal_keluar ?: return "Disetujui"
+        val tanggalMasuk = data.tanggal_masuk
+        val tanggalKeluar = data.tanggal_keluar
 
         val hariIni = SimpleDateFormat(
             "yyyy-MM-dd",
             Locale.getDefault()
-        ).format(java.util.Date())
+        ).format(Date())
 
         return when {
-            hariIni < tanggalMasuk -> {
-                "Disetujui"
-            }
+            hariIni < tanggalMasuk -> "Disetujui"
+            hariIni <= tanggalKeluar -> "Aktif"
+            else -> "Selesai"
+        }
+    }*/
 
-            hariIni <= tanggalKeluar -> {
-                "Aktif"
-            }
-
-            else -> {
-                "Selesai"
-            }
+    private fun getStatusTiket(data: BookingDetailData): String {
+        return when (data.status_booking) {
+            4, 5 -> "Disetujui"
+            6 -> "Aktif"
+            7 -> "Check-out"
+            8 -> "Selesai"
+            40 -> "Kedaluwarsa"
+            50 -> "Batal Mendaki"
+            51 -> "Perlu Konfirmasi Check-in"
+            61 -> "Perlu Konfirmasi Check-out"
+            else -> "-"
         }
     }
 

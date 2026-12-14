@@ -23,6 +23,7 @@ import com.dicoding.gunungkerinci.model.RegisterRequest
 import com.dicoding.gunungkerinci.model.RegisterResponse
 import com.dicoding.gunungkerinci.model.ResetPasswordRequest
 import com.dicoding.gunungkerinci.model.DataFormulirResponse
+import com.dicoding.gunungkerinci.model.DetailTiketResponse
 import com.dicoding.gunungkerinci.model.FinalisasiFormulirRequest
 import com.dicoding.gunungkerinci.model.FinalisasiFormulirResponse
 import com.dicoding.gunungkerinci.model.MyTiketResponse
@@ -309,4 +310,21 @@ interface ApiService {
         @Part("metode") metode: RequestBody,
         @Part buktiPembayaran: MultipartBody.Part
     ): Response<UploadPaymentResponse>
+
+
+    @POST("api/booking/{id}/save-draft")
+    @Headers(
+        "Accept: application/json"
+    )
+    suspend fun saveDraftPayment(
+        @Path("id") bookingId: String
+    ): Response<BookingDetailResponse>
+
+
+    @GET("api/destinasi/paket/{id}/tiket")
+    @Headers("Accept: application/json")
+    suspend fun getDetailTiket(
+        @Path("id") paketId: Int
+    ): Response<DetailTiketResponse>
+
 }

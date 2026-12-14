@@ -7,5 +7,6 @@ data class CreateBookingRequest(
     val wna: Int,
     val jenis_tiket: Int,
     val gerbang_masuk: Int,
-    val gerbang_keluar: Int
+    val gerbang_keluar: Int,
+    val booking_id: String? = null
 )

@@ -16,6 +16,18 @@ import com.dicoding.gunungkerinci.databinding.FragmentTiketBinding
 import com.dicoding.gunungkerinci.model.BookingDetailData
 import com.dicoding.gunungkerinci.network.ApiConfig
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import android.app.AlertDialog
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.Toast
+import com.dicoding.gunungkerinci.R
+import java.util.TimeZone
 
 class TiketFragment : Fragment() {
 
@@ -36,43 +48,69 @@ class TiketFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        binding.floatingButton.visibility = View.GONE
+
         // Menu Kiri ("Draft") dipilih default
         setMenuSelected(true)
 
         //Ambil daftar tiket dari API
         getMyTiket()
 
-        /*
-        tiketAdapter = TiketAdapter(listTiket) { booking ->
-            val intent = Intent(
-                requireContext(),
-                BuktiPembayaranActivity::class.java
-            )
-
-            intent.putExtra("booking_id", booking.id)
-
-            startActivity(intent)
-        }
-         */
-
-
 
         tiketAdapter = TiketAdapter(listTiket) { booking ->
+
+            val buktiPembayaran = booking.pembayaran
+                ?.lastOrNull()
+                ?.bukti_pembayaran
+
+            // Periksa apakah Draft pembayaran sudah kedaluwarsa.
+            val draftKedaluwarsa = isDraftPaymentExpired(booking)
+
+            // KONDISI KHUSUS: Draft pembayaran kedaluwarsa.
+            if (draftKedaluwarsa) {
+                tampilkanPopupDraftKedaluwarsa(booking)
+                return@TiketAdapter
+            }
+
+            val hariIni = SimpleDateFormat(
+                "yyyy-MM-dd",
+                Locale.getDefault()
+            ).format(Date())
+
+            val tanggalSudahLewat = hariIni > booking.tanggal_masuk
 
             val intent = when (booking.status_booking) {
 
                 1, 2 -> {
-                    Intent(
-                        requireContext(),
-                        TiketDataPendakiActivity::class.java
-                    )
+                    if (tanggalSudahLewat) {
+                        Intent(
+                            requireContext(),
+                            CekKuotaTiketActivity::class.java
+                        ).apply {
+                            putExtra("booking_id", booking.id)
+                            putExtra("paket_id", booking.gktiket?.id ?: 0)
+                            putExtra("mode_rebooking", true)
+                        }
+                    } else {
+                        Intent(
+                            requireContext(),
+                            TiketDataPendakiActivity::class.java
+                        )
+                    }
                 }
 
                 3 -> {
-                    Intent(
-                        requireContext(),
-                        PembayaranActivity::class.java
-                    )
+                    if (!buktiPembayaran.isNullOrBlank()) {
+                        Intent(
+                            requireContext(),
+                            BuktiPembayaranActivity::class.java
+                        )
+                    } else {
+                        Intent(
+                            requireContext(),
+                            PembayaranActivity::class.java
+                        )
+                    }
                 }
 
                 else -> {
@@ -87,14 +125,17 @@ class TiketFragment : Fragment() {
 
             Log.d(
                 "KLIK_DRAFT",
-                "Booking ID: ${booking.id}, " +
-                        "Status: ${booking.status_booking}, " +
-                        "Tujuan: ${intent.component?.className}"
+                """
+        Booking ID: ${booking.id}
+        Status Booking: ${booking.status_booking}
+        Draft Kedaluwarsa: $draftKedaluwarsa
+        Bukti Pembayaran: $buktiPembayaran
+        Tujuan: ${intent.component?.className}
+        """.trimIndent()
             )
 
             startActivity(intent)
         }
-
 
         binding.rvLaporan.apply {
             layoutManager = LinearLayoutManager(requireContext())
@@ -128,39 +169,10 @@ class TiketFragment : Fragment() {
         }
     }
 
-    private fun perbaruiFloatingButton() {
-        val adaTiket = semuaBooking.any { booking ->
-            isDraftBooking(booking) ||
-                    booking.pembayaran
-                        ?.lastOrNull()
-                        ?.status
-                        ?.equals("success", ignoreCase = true) == true
-        }
-
+    private fun perbaruiFloatingButton(adaTiket: Boolean) {
         binding.floatingButton.visibility =
             if (adaTiket) View.VISIBLE else View.GONE
     }
-
-    /*
-    private fun perbaruiFloatingButton() {
-        val adaTiket = semuaBooking.any { booking ->
-            val statusPembayaran = booking.pembayaran
-                ?.lastOrNull()
-                ?.status
-                ?.lowercase()
-                .orEmpty()
-
-            statusPembayaran in listOf(
-                "pending",
-                "failed",
-                "success"
-            )
-        }
-
-        binding.floatingButton.visibility =
-            if (adaTiket) View.VISIBLE else View.GONE
-    }
-     */
 
     private fun getMyTiket() {
         viewLifecycleOwner.lifecycleScope.launch {
@@ -233,6 +245,10 @@ class TiketFragment : Fragment() {
     }
 
     private fun ambilDataTiket(draft: Boolean = true) {
+
+        // Sembunyikan FAB selama data submenu sedang diperbarui.
+        binding.floatingButton.visibility = View.GONE
+
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val response = ApiConfig.getApiService(requireContext())
@@ -254,7 +270,8 @@ class TiketFragment : Fragment() {
                         semuaBooking = body.data ?: emptyList()
 
                         // Periksa semua booking, bukan hanya tab yang aktif
-                        perbaruiFloatingButton()
+                        //PerbaruiFloatingButton()
+
                         Log.d(
                             "MY_TIKET_FRAGMENT",
                             "Total booking: ${semuaBooking.size}"
@@ -264,27 +281,20 @@ class TiketFragment : Fragment() {
                             if (draft) {
                                 isDraftBooking(booking)
                             } else {
+                                /*
                                 booking.pembayaran
                                     ?.lastOrNull()
                                     ?.status
                                     ?.equals("success", ignoreCase = true) == true
+                                 */
+                                booking.status_booking in listOf(4, 5, 6, 7, 8, 40, 50)
                             }
                         }
-                        /*
-                        val tiketDraft = semuaBooking.filter { booking ->
-                            val statusPembayaran = booking.pembayaran
-                                ?.lastOrNull()
-                                ?.status
-                                ?.lowercase()
 
-                            if (draft) {
-                                statusPembayaran == "pending" ||
-                                        statusPembayaran == "failed"
-                            } else {
-                                statusPembayaran == "success"
-                            }
-                        }
-                         */
+
+                        // FAB hanya muncul jika submenu yang sedang aktif memiliki tiket.
+                        perbaruiFloatingButton(tiketDraft.isNotEmpty())
+
 
                         Log.d(
                             "MY_TIKET_FRAGMENT",
@@ -376,6 +386,209 @@ class TiketFragment : Fragment() {
                         booking.pembayaran.isNullOrEmpty()
                 ) || statusPembayaran == "pending" ||
                 statusPembayaran == "failed"
+    }
+
+
+    private fun isDraftPaymentExpired(
+        booking: BookingDetailData
+    ): Boolean {
+
+        // Hanya berlaku untuk booking tahap pembayaran.
+        if (booking.status_booking != 3) return false
+
+        // Jangan kedaluwarsa jika bukti pembayaran sudah diunggah.
+        val buktiPembayaran = booking.pembayaran
+            ?.lastOrNull()
+            ?.bukti_pembayaran
+
+        if (!buktiPembayaran.isNullOrBlank()) return false
+
+        // Ambil waktu pertama kali menyimpan Draft.
+        val draftPaymentAt = booking.draft_payment_at
+            ?: return false
+
+        val waktuDraft = try {
+            val tanggal = draftPaymentAt
+                .trim()
+                .replace("T", " ")
+                .substring(0, 19)
+
+            val formatter = SimpleDateFormat(
+                "yyyy-MM-dd HH:mm:ss",
+                Locale.US
+            ).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+                isLenient = false
+            }
+
+            formatter.parse(tanggal)?.time
+        } catch (e: Exception) {
+            Log.e(
+                "DRAFT_TIMER",
+                "Gagal membaca waktu Draft: $draftPaymentAt",
+                e
+            )
+            null
+        } ?: return false
+
+        val batasWaktu = waktuDraft + (24 * 60 * 60 * 1000L)
+
+        return System.currentTimeMillis() >= batasWaktu
+    }
+
+    private fun tampilkanPopupDraftKedaluwarsa(
+        booking: BookingDetailData
+    ) {
+        val dialog = Dialog(requireContext())
+        dialog.setContentView(R.layout.popup_tiket)
+
+        dialog.window?.setBackgroundDrawable(
+            ColorDrawable(Color.TRANSPARENT)
+        )
+
+        val btnBatalkan = dialog.findViewById<Button>(
+            R.id.btnBatalDraft
+        )
+
+        val btnRebooking = dialog.findViewById<Button>(
+            R.id.btnYakinDraft
+        )
+
+        // Tombol Batalkan Tiket
+        btnBatalkan.setOnClickListener {
+            batalkanBookingKedaluwarsa(
+                booking = booking,
+                dialog = dialog,
+                button = btnBatalkan
+            )
+        }
+
+        // Tombol Rebooking Tiket
+        btnRebooking.setOnClickListener {
+            dialog.dismiss()
+
+            val intent = Intent(
+                requireContext(),
+                CekKuotaTiketActivity::class.java
+            ).apply {
+                putExtra("booking_id", booking.id)
+                putExtra("paket_id", booking.gktiket?.id ?: 0)
+                putExtra("mode_rebooking", true)
+            }
+
+            startActivity(intent)
+        }
+
+        dialog.show()
+
+        dialog.window?.setLayout(
+            (360 * resources.displayMetrics.density).toInt(),
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+    }
+
+    private fun batalkanBookingKedaluwarsa(
+        booking: BookingDetailData,
+        dialog: Dialog,
+        button: Button
+    ) {
+        viewLifecycleOwner.lifecycleScope.launch {
+
+            button.isEnabled = false
+
+            try {
+                Log.d(
+                    "CANCEL_BOOKING",
+                    "Mulai membatalkan booking: ${booking.id}"
+                )
+
+                val response = ApiConfig
+                    .getApiService(requireContext())
+                    .cancelBooking(booking.id)
+
+                Log.d(
+                    "CANCEL_BOOKING",
+                    "HTTP Code: ${response.code()}"
+                )
+
+                if (response.isSuccessful) {
+
+                    val body = response.body()
+
+                    Log.d(
+                        "CANCEL_BOOKING",
+                        "Success: ${body?.success}"
+                    )
+
+                    Log.d(
+                        "CANCEL_BOOKING",
+                        "Message: ${body?.message}"
+                    )
+
+                    if (body?.success == true) {
+
+                        dialog.dismiss()
+
+                        Toast.makeText(
+                            requireContext(),
+                            "Booking berhasil dibatalkan",
+                            Toast.LENGTH_SHORT
+                        ).show()
+
+                        // Perbarui daftar Draft setelah pembatalan.
+                        ambilDataTiket(draft = true)
+
+                    } else {
+
+                        button.isEnabled = true
+
+                        Toast.makeText(
+                            requireContext(),
+                            body?.message ?: "Booking gagal dibatalkan",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+
+                } else {
+
+                    val errorBody = response.errorBody()?.string()
+
+                    Log.e(
+                        "CANCEL_BOOKING",
+                        "HTTP Error: ${response.code()}"
+                    )
+
+                    Log.e(
+                        "CANCEL_BOOKING",
+                        "Error Body: $errorBody"
+                    )
+
+                    button.isEnabled = true
+
+                    Toast.makeText(
+                        requireContext(),
+                        "Gagal membatalkan booking (${response.code()})",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+
+            } catch (e: Exception) {
+
+                Log.e(
+                    "CANCEL_BOOKING",
+                    "Exception saat membatalkan booking",
+                    e
+                )
+
+                button.isEnabled = true
+
+                Toast.makeText(
+                    requireContext(),
+                    "Terjadi kesalahan: ${e.message}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
     }
 
     override fun onDestroyView() {

@@ -231,8 +231,8 @@
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:background="@drawable/border_bgpastikan"
-        android:padding="15dp"
-        android:layout_marginTop="80dp"
+        android:padding="7dp"
+        android:layout_marginTop="85dp"
         android:layout_marginStart="10dp"
         android:layout_marginEnd="10dp"
         app:layout_constraintEnd_toEndOf="parent"
@@ -266,7 +266,7 @@
 
             <TextView
                 android:id="@+id/textInfoTiket"
-                android:layout_width="300dp"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:text="Tanggal masuk sudah tidak tersedia, silahkan ubah pesanan Anda"
                 android:textColor="@color/black2"
@@ -275,6 +275,7 @@
                 app:layout_constraintTop_toTopOf="parent"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toEndOf="@id/backgroundInfoTiket"
+                app:layout_constraintEnd_toEndOf="parent"
                 android:layout_marginStart="13dp"/>
 
         </androidx.constraintlayout.widget.ConstraintLayout>

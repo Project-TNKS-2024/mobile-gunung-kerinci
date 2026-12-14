@@ -27,7 +27,7 @@ import java.util.Date
 import java.util.Locale
 import com.dicoding.gunungkerinci.model.WeatherResponse
 import com.dicoding.gunungkerinci.network.WeatherApiConfig
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.dicoding.gunungkerinci.Ticket.Pembayaran.BuktiPembayaranActivity
 
 class HomeFragment : Fragment() {
 
@@ -205,7 +205,7 @@ class HomeFragment : Fragment() {
 
                 val semuaBooking = body.data ?: emptyList()
 
-                val hariIni = SimpleDateFormat(
+                /*val hariIni = SimpleDateFormat(
                     "yyyy-MM-dd",
                     Locale.getDefault()
                 ).format(Date())
@@ -222,6 +222,10 @@ class HomeFragment : Fragment() {
                                 hariIni <= booking.tanggal_keluar
 
                     statusPembayaran && tanggalAktif
+                }*/
+
+                val tiketAktif = semuaBooking.firstOrNull { booking ->
+                    booking.status_booking == 6
                 }
 
                 if (tiketAktif != null) {
@@ -261,7 +265,6 @@ class HomeFragment : Fragment() {
     ) {
 
         binding.layoutBelumAda.removeAllViews()
-
         binding.layoutBelumAda.background = null
 
         val view = layoutInflater.inflate(
@@ -271,35 +274,24 @@ class HomeFragment : Fragment() {
         )
 
         val textPembelian =
-            view.findViewById<android.widget.TextView>(
-                R.id.textPembelian
-            )
+            view.findViewById<android.widget.TextView>(R.id.textPembelian)
 
         val dateBeli =
-            view.findViewById<android.widget.TextView>(
-                R.id.dateBeli
-            )
+            view.findViewById<android.widget.TextView>(R.id.dateBeli)
 
         val dateMasuk =
-            view.findViewById<android.widget.TextView>(
-                R.id.dateMasuk
-            )
+            view.findViewById<android.widget.TextView>(R.id.dateMasuk)
 
         val dateKeluar =
-            view.findViewById<android.widget.TextView>(
-                R.id.dateKeluar
-            )
+            view.findViewById<android.widget.TextView>(R.id.dateKeluar)
 
         val jumlahPendaki =
-            view.findViewById<android.widget.TextView>(
-                R.id.jmlhPendaki
-            )
+            view.findViewById<android.widget.TextView>(R.id.jmlhPendaki)
 
         val total =
-            view.findViewById<android.widget.TextView>(
-                R.id.Total
-            )
+            view.findViewById<android.widget.TextView>(R.id.Total)
 
+        // Mengisi informasi tiket
         textPembelian.text = "Pembelian"
 
         dateBeli.text =
@@ -317,8 +309,33 @@ class HomeFragment : Fragment() {
         total.text =
             formatRupiah(booking.total_pembayaran)
 
+        // Navigasi ketika kartu tiket aktif diklik
+        view.setOnClickListener {
+
+            val intent = Intent(
+                requireContext(),
+                BuktiPembayaranActivity::class.java
+            )
+
+            intent.putExtra("booking_id", booking.id)
+
+            Log.d(
+                "HOME_TIKET_CLICK",
+                """
+            Kartu tiket aktif diklik
+            Booking ID: ${booking.id}
+            Status Booking: ${booking.status_booking}
+            Tujuan: BuktiPembayaranActivity
+            """.trimIndent()
+            )
+
+            startActivity(intent)
+        }
+
+        // Menambahkan kartu ke layout Home
         binding.layoutBelumAda.addView(view)
     }
+
 
     private fun formatTanggal(
         tanggal: String?

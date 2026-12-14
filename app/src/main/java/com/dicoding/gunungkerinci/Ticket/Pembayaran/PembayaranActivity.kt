@@ -236,10 +236,12 @@ class PembayaranActivity : AppCompatActivity() {
         }
 
         btnYakin.setOnClickListener {
-            dialog.dismiss()
 
+            /*dialog.dismiss()
             // Tetap gunakan proses informasi draft yang sudah ada
-            showPopupInfoSimpanDraft()
+            showPopupInfoSimpanDraft()*/
+
+            simpanDraftPembayaran(dialog, btnYakin)
         }
 
         dialog.show()
@@ -251,6 +253,90 @@ class PembayaranActivity : AppCompatActivity() {
             android.view.WindowManager.LayoutParams.WRAP_CONTENT
         )
     }
+
+
+    private fun simpanDraftPembayaran(
+        dialog: Dialog,
+        button: Button
+    ) {
+        if (bookingId.isBlank()) {
+            Toast.makeText(
+                this,
+                "Booking ID tidak ditemukan",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        lifecycleScope.launch {
+            button.isEnabled = false
+
+            try {
+                val response = ApiConfig
+                    .getApiService(this@PembayaranActivity)
+                    .saveDraftPayment(bookingId)
+
+                Log.d(
+                    "SAVE_DRAFT",
+                    "HTTP Code: ${response.code()}"
+                )
+
+                if (!response.isSuccessful) {
+                    Log.e(
+                        "SAVE_DRAFT",
+                        "Error: ${response.errorBody()?.string()}"
+                    )
+
+                    Toast.makeText(
+                        this@PembayaranActivity,
+                        "Gagal menyimpan Draft. HTTP ${response.code()}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    button.isEnabled = true
+                    return@launch
+                }
+
+                val body = response.body()
+
+                if (body?.success != true) {
+                    Toast.makeText(
+                        this@PembayaranActivity,
+                        body?.message ?: "Draft gagal disimpan",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    button.isEnabled = true
+                    return@launch
+                }
+
+                Log.d(
+                    "SAVE_DRAFT",
+                    "Waktu Draft berhasil disimpan untuk booking: $bookingId"
+                )
+
+                // API berhasil, lanjutkan proses popup lama.
+                dialog.dismiss()
+                showPopupInfoSimpanDraft()
+
+            } catch (e: Exception) {
+                Log.e(
+                    "SAVE_DRAFT",
+                    "Terjadi kesalahan saat menyimpan Draft",
+                    e
+                )
+
+                Toast.makeText(
+                    this@PembayaranActivity,
+                    "Gagal menyimpan Draft: ${e.message}",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                button.isEnabled = true
+            }
+        }
+    }
+
 
     private fun showPopupInfoSimpanDraft() {
 

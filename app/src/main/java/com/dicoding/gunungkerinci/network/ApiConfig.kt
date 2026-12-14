@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 object ApiConfig {
 
     //private const val BASE_URL = "https://eticket-tnks.fst.unja.ac.id/"
-    private const val BASE_URL = "http://192.168.1.5:8000/"
+    private const val BASE_URL = "http://192.168.1.6:8000/"
 
     fun getInvoiceUrl(bookingId: String): String {
         return "${BASE_URL}mobile/booking/$bookingId/struk"
