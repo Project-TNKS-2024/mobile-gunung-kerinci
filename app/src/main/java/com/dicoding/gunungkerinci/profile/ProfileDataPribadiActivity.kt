@@ -37,6 +37,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
 import java.util.Calendar
+import com.bumptech.glide.Glide
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 
 class ProfileDataPribadiActivity : AppCompatActivity() {
 
@@ -203,6 +206,20 @@ class ProfileDataPribadiActivity : AppCompatActivity() {
         val emailFinal = data.email ?: getEmailLogin()
         binding.emailEditText.setText(emailFinal)
 
+        // Tampilkan foto profil dari API
+        val avatarUrl = data.avatar
+
+        if (!avatarUrl.isNullOrBlank()) {
+            Glide.with(this@ProfileDataPribadiActivity)
+                .load(ApiConfig.getImageUrl(avatarUrl))
+                .placeholder(R.drawable.akundefault)
+                .error(R.drawable.akundefault)
+                .centerCrop()
+                .into(binding.fotoProfile)
+        } else {
+            binding.fotoProfile.setImageResource(R.drawable.akundefault)
+        }
+
         binding.namdepEditText.setText(data.first_name)
         binding.nambelEditText.setText(data.last_name)
 
@@ -236,11 +253,30 @@ class ProfileDataPribadiActivity : AppCompatActivity() {
         // Parse phone: strip country code, set local number
         val rawPhone = data.no_hp ?: ""
         val spaceIdx = rawPhone.indexOf(' ')
+
         if (spaceIdx != -1) {
             binding.inputTelepon.setText(rawPhone.substring(spaceIdx + 1).trim())
         } else {
             binding.inputTelepon.setText(rawPhone)
         }
+
+        // Pilih negara berdasarkan ISO country code,
+        // bukan berdasarkan calling code yang bisa digunakan beberapa negara.
+        val countryCode = data.dataNegara?.code
+            ?: data.kenegaraan
+
+        if (!countryCode.isNullOrBlank()) {
+            try {
+                binding.ccp.setCountryForNameCode(countryCode.uppercase())
+            } catch (e: Exception) {
+                Log.e("PHONE_DEBUG", "Gagal memilih negara: $countryCode", e)
+                binding.ccp.setCountryForNameCode("ID")
+            }
+        } else {
+            binding.ccp.setCountryForNameCode("ID")
+        }
+
+        /*
         data.dataNegara?.dial_code?.replace("+", "")?.let { code ->
             try {
                 binding.ccp.setCountryForPhoneCode(code.toInt())
@@ -248,9 +284,10 @@ class ProfileDataPribadiActivity : AppCompatActivity() {
                 Log.e("PHONE_DEBUG", "Kode negara tidak valid: $code")
             }
         }
+
         if (data.dataNegara?.dial_code.isNullOrEmpty()) {
             binding.ccp.setCountryForPhoneCode(62) // default Indonesia
-        }
+        }*/
 
         if (data.jenis_kelamin?.lowercase() == "l") {
             binding.radioPria.isChecked = true
@@ -313,9 +350,13 @@ class ProfileDataPribadiActivity : AppCompatActivity() {
             .show()
     }
 
+
     private fun setSelectedCountry(country: Country) {
         selectedCountry = country
         binding.wargaEditText.setText("${country.flag} ${country.name}", false)
+
+        // Samakan negara pada CountryCodePicker dengan kewarganegaraan.
+        binding.ccp.setCountryForNameCode(country.code.uppercase())
 
         if (country.code == "ID") {
             binding.layoutAlamat.visibility = View.VISIBLE
@@ -338,7 +379,10 @@ class ProfileDataPribadiActivity : AppCompatActivity() {
         val identityNumber = binding.identitasEditText.text.toString().trim()
 
         val phoneLocal = binding.inputTelepon.text.toString().trim()
-        val telpCountry ="+${binding.ccp.selectedCountryCode}"
+        val telpCountry = selectedCountry?.dialCode
+            ?.trim()
+            ?.replace(" ", "")
+            ?: "+${binding.ccp.selectedCountryCode}"
 
         val gender = if (binding.radioPria.isChecked) "l" else "p"
         val nationality = selectedCountry?.code ?: ""
@@ -424,7 +468,12 @@ class ProfileDataPribadiActivity : AppCompatActivity() {
             if (nationality == "ID") selectedKecamatan!!.id.toString().toTextBody()
             else null
 
-        //val photoPart = photoUri?.let { uriToMultipart(it, "profile_photo") }
+        val photoPart = photoUri?.let {
+            uriToMultipart(it, "avatar")
+        }
+
+        Log.d("PROFILE_DEBUG", "photoUri = $photoUri")
+        Log.d("PROFILE_DEBUG", "photoPart headers = ${photoPart?.headers}")
 
         Log.d("PROFILE_DEBUG", """
             firstName=$firstName
@@ -459,7 +508,8 @@ class ProfileDataPribadiActivity : AppCompatActivity() {
                     provinsiBody,
                     kabupatenBody,
                     kecamatanBody,
-                    identityPart
+                    identityPart,
+                    photoPart
                 )
 
                 if (response.isSuccessful) {
@@ -467,15 +517,6 @@ class ProfileDataPribadiActivity : AppCompatActivity() {
                     uploadedFileName = binding.tvNamaFile.text.toString()
 
                     val fullName = "$firstName $lastName"
-
-                    /*
-                    getSharedPreferences("profile_data", MODE_PRIVATE)
-                        .edit()
-                        .putBoolean("is_biodata_filled", true)
-                        .putString("user_name", fullName)
-                        .putString("verification_status", "pending")
-                        .apply()
-                     */
 
                     getSharedPreferences("profile_data", MODE_PRIVATE)
                         .edit()
@@ -521,43 +562,139 @@ class ProfileDataPribadiActivity : AppCompatActivity() {
     }
 
 
+
     private fun handleProfileError(errorBody: String?) {
-        when {
-            errorBody == null -> {
-                Toast.makeText(this, "Gagal menyimpan profil", Toast.LENGTH_LONG).show()
+        if (errorBody.isNullOrBlank()) {
+            Toast.makeText(this, "Gagal menyimpan profil", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        try {
+            val json = org.json.JSONObject(errorBody)
+            val errors = json.optJSONObject("errors")
+
+            when {
+                errors?.has("avatar") == true -> {
+                    Toast.makeText(
+                        this,
+                        "Foto profil harus berupa gambar JPG, JPEG, atau PNG",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+
+                errors?.has("lampiran_identitas") == true -> {
+                    Toast.makeText(
+                        this,
+                        "Lampiran identitas tidak valid. Periksa kembali file Anda.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+
+                errors?.has("provinsi") == true ||
+                        errors?.has("kabupaten") == true ||
+                        errors?.has("kecamatan") == true -> {
+                    Toast.makeText(
+                        this,
+                        "Data domisili belum valid, periksa kembali isian Anda",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+
+                errors?.has("nik") == true -> {
+                    Toast.makeText(
+                        this,
+                        "Nomor Identitas tidak valid atau sudah terdaftar",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+
+                else -> {
+                    val message = json.optString(
+                        "message",
+                        "Gagal menyimpan profil, silakan coba lagi"
+                    )
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                }
             }
-            errorBody.contains("Nomor Identitas", true) -> {
-                Toast.makeText(this, "Nomor Identitas sudah terdaftar", Toast.LENGTH_LONG).show()
-            }
-            errorBody.contains("Validasi", true) ||
-                    errorBody.contains("Undefined", true) ||
-                         errorBody.contains("provinsi", true) -> {
-                Toast.makeText(
-                    this,
-                    "Data domisili belum valid, periksa kembali isian Anda",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-            else -> {
-                Toast.makeText(this, "Gagal menyimpan profil, silakan coba lagi", Toast.LENGTH_LONG).show()
-            }
+        } catch (e: Exception) {
+            Log.e("PROFILE_ERROR", "Gagal membaca error response", e)
+            Toast.makeText(
+                this,
+                "Gagal menyimpan profil, silakan coba lagi",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
 
     // FILE & PHOTO HANDLER
     // =====================================================
+
     private fun uriToMultipart(uri: Uri, name: String): MultipartBody.Part {
-        val file = File(cacheDir, getFileName(uri))
+
+        // Avatar selalu dinormalisasi menjadi JPEG.
+        if (name == "avatar") {
+            val bitmap = contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it)
+            } ?: throw IOException("Foto tidak dapat dibaca")
+
+            val file = File(
+                cacheDir,
+                "avatar_${System.currentTimeMillis()}.jpg"
+            )
+
+            try {
+                file.outputStream().use { output ->
+                    val success = bitmap.compress(
+                        Bitmap.CompressFormat.JPEG,
+                        90,
+                        output
+                    )
+
+                    if (!success) {
+                        throw IOException("Gagal mengubah foto menjadi JPEG")
+                    }
+                }
+            } finally {
+                bitmap.recycle()
+            }
+
+            val requestBody = file.asRequestBody("image/jpeg".toMediaType())
+
+            Log.d(
+                "AVATAR_DEBUG",
+                "File=${file.name}, size=${file.length()}, mime=image/jpeg"
+            )
+
+            return MultipartBody.Part.createFormData(
+                name,
+                file.name,
+                requestBody
+            )
+        }
+
+        // Lampiran identitas tetap menggunakan format aslinya.
+        val mimeType = contentResolver.getType(uri)
+            ?: "application/octet-stream"
+
+        val file = File(
+            cacheDir,
+            "identitas_${System.currentTimeMillis()}_${getFileName(uri)}"
+        )
 
         contentResolver.openInputStream(uri)?.use { input ->
             file.outputStream().use { output ->
-                input.copyTo(output) }
-        }
-        val mimeType = contentResolver.getType(uri) ?: "application/octet-stream"
+                input.copyTo(output)
+            }
+        } ?: throw IOException("Gagal membaca lampiran identitas")
+
         val requestBody = file.asRequestBody(mimeType.toMediaType())
 
-        return MultipartBody.Part.createFormData(name, file.name, requestBody)
+        return MultipartBody.Part.createFormData(
+            name,
+            file.name,
+            requestBody
+        )
     }
 
     private fun getFileName(uri: Uri): String {

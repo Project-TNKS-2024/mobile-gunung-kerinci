@@ -541,17 +541,113 @@ class TiketDataPendakiActivity : AppCompatActivity() {
 
         btnYakin.setOnClickListener {
             dialog.dismiss()
-            Toast.makeText(this, "Draft pemesanan tiket berhasil disimpan", Toast.LENGTH_SHORT).show()
-
-            // kembali ke home
-            val intent = Intent(this, MainActivity::class.java)
-            intent.putExtra("navigate_home", true)
-            intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP
-            startActivity(intent)
-            finish()
+            simpanDraftFormulir()
         }
 
         dialog.show()
+    }
+
+
+    private fun simpanDraftFormulir() {
+
+        val formulir = dataPendakiFormulir.map { pendaki ->
+            FormulirItem(
+                id_pendaki = pendaki.id,
+                kode_bio = pendaki.id_bio,
+                no_hp_darurat = pendaki.biodata.no_hp_darurat.orEmpty()
+            )
+        }
+
+        val barangBawaan = listOf(
+            BarangBawaan(
+                nama_barang = "Perlengkapan standar pendakian gunung",
+                jumlah = 1
+            ),
+            BarangBawaan(
+                nama_barang = "Trash Bag",
+                jumlah = 1
+            ),
+            BarangBawaan(
+                nama_barang = "Survival kit standar",
+                jumlah = 1
+            ),
+            BarangBawaan(
+                nama_barang = "P3K Standar",
+                jumlah = 1
+            )
+        )
+
+        val request = FinalisasiFormulirRequest(
+            id_booking = bookingId,
+            action = "save",
+            barangWajib = true,
+            formulir = formulir,
+            barang_bawaan = barangBawaan
+        )
+
+        lifecycleScope.launch {
+            try {
+                Log.d("DRAFT_REGISTRATION", "Request: $request")
+
+                val response = ApiConfig
+                    .getApiService(this@TiketDataPendakiActivity)
+                    .finalisasiFormulir(request)
+
+                Log.d("DRAFT_REGISTRATION", "HTTP: ${response.code()}")
+                Log.d("DRAFT_REGISTRATION", "Response: ${response.body()}")
+
+                if (!response.isSuccessful) {
+                    Toast.makeText(
+                        this@TiketDataPendakiActivity,
+                        "Gagal menyimpan draft. HTTP ${response.code()}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@launch
+                }
+
+                val body = response.body()
+
+                if (body?.success == true) {
+
+                    Toast.makeText(
+                        this@TiketDataPendakiActivity,
+                        "Draft pemesanan tiket berhasil disimpan",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    val intent = Intent(
+                        this@TiketDataPendakiActivity,
+                        MainActivity::class.java
+                    )
+
+                    intent.putExtra("navigate_home", true)
+                    intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP
+
+                    startActivity(intent)
+                    finish()
+
+                } else {
+                    Toast.makeText(
+                        this@TiketDataPendakiActivity,
+                        body?.message ?: "Gagal menyimpan draft",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+
+            } catch (e: Exception) {
+                Log.e(
+                    "DRAFT_REGISTRATION",
+                    "Error menyimpan draft",
+                    e
+                )
+
+                Toast.makeText(
+                    this@TiketDataPendakiActivity,
+                    e.message ?: "Terjadi kesalahan saat menyimpan draft",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
     }
 
     //Popup batalkan

@@ -130,9 +130,7 @@ class DeskWisataActivity : AppCompatActivity() {
 
                     val imageUrls =
                         destinasi.gambar_destinasi.map {
-
-                            "https://eticket-tnks.fst.unja.ac.id/${it.src}"
-
+                            ApiConfig.getImageUrl(it.src)
                         }
 
                     if (imageUrls.isNotEmpty()) {

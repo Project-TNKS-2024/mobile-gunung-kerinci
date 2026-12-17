@@ -13,6 +13,7 @@ import com.dicoding.gunungkerinci.R
 import com.dicoding.gunungkerinci.databinding.FragmentProfileBinding
 import com.dicoding.gunungkerinci.network.ApiConfig
 import kotlinx.coroutines.launch
+import com.bumptech.glide.Glide
 
 class ProfileFragment : Fragment() {
 
@@ -38,9 +39,6 @@ class ProfileFragment : Fragment() {
 
         // FOTO PROFIL DEFAULT
         binding.fotoProfile.setImageResource(R.drawable.akundefault)
-
-        getProfile()
-
 
         //KLIK ISI BIODATA -> PINDAH PAGE
         binding.btnIsiBiodata.setOnClickListener {
@@ -104,63 +102,117 @@ class ProfileFragment : Fragment() {
             .getSharedPreferences("auth", 0)
             .getString("token", null)
 
-        if (token.isNullOrEmpty()) return
+        if (token.isNullOrEmpty()) {
+            showDefaultProfile()
+            return
+        }
 
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val response = ApiConfig
+                // 1. Periksa status identitas pendaki terlebih dahulu
+                val identityResponse = ApiConfig
+                    .getApiService(requireContext())
+                    .getPendakiIdentity("Bearer $token")
+
+                if (!identityResponse.isSuccessful ||
+                    identityResponse.body()?.success != true ||
+                    identityResponse.body()?.data == null
+                ) {
+                    showDefaultProfile()
+                    return@launch
+                }
+
+                val identity = identityResponse.body()!!.data!!
+
+                // 2. Jika id_bio masih null, berarti biodata belum diisi
+                if (identity.id_bio.isNullOrBlank()) {
+                    showDefaultProfile()
+                    return@launch
+                }
+
+                //3. Jika id_bio tersedia, ambil biodata pengguna
+                val profileResponse = ApiConfig
                     .getApiService(requireContext())
                     .getProfile("Bearer $token")
 
-                if (response.isSuccessful &&
-                    response.body()?.data != null) {
-
-                    val data = response.body()!!.data
-
-                    val fullName =
-                        "${data.first_name} ${data.last_name}"
-
-                    // UPDATE UI
-                    binding.tvUserName.text = fullName
-
-                    getPendakiIdentity(token)
-
-                    binding.cardWarning.visibility = View.GONE
-                    binding.btnIsiBiodata.visibility = View.GONE
-
-                    /*
-                    binding.tvStatusBelum.text =
-                        "Akun sedang diverifikasi admin"
-
-                    binding.tvStatusBelum.visibility = View.VISIBLE
-                    */
-
-                    // OPTIONAL → simpan ulang lokal
-                    /*
-                    requireContext()
-                        .getSharedPreferences("profile_data", 0)
-                        .edit()
-                        .putBoolean("is_biodata_filled", true)
-                        .putString("user_name", fullName)
-                        .putString("verification_status", "pending")
-                        .apply()
-                     */
-
-                    requireContext()
-                        .getSharedPreferences("profile_data", 0)
-                        .edit()
-                        .putBoolean("is_biodata_filled", true)
-                        .putString("user_name", fullName)
-                        .apply()
-                } else {
+                if (!profileResponse.isSuccessful ||
+                    profileResponse.body()?.data == null
+                ) {
                     showDefaultProfile()
+                    return@launch
                 }
 
+                val data = profileResponse.body()!!.data
+
+                // Hindari nama null null
+                val fullName = listOf(
+                    data.first_name.orEmpty().trim(),
+                    data.last_name.orEmpty().trim()
+                )
+                    .filter { it.isNotEmpty() }
+                    .joinToString(" ")
+                    .ifBlank { "Pengguna" }
+
+                binding.tvUserName.text = fullName
+
+                // Tampilkan foto profil
+                val avatarUrl = data.avatar
+
+                if (!avatarUrl.isNullOrBlank()) {
+                    Glide.with(this@ProfileFragment)
+                        .load(ApiConfig.getImageUrl(avatarUrl))
+                        .placeholder(R.drawable.akundefault)
+                        .error(R.drawable.akundefault)
+                        .into(binding.fotoProfile)
+                } else {
+                    binding.fotoProfile.setImageResource(R.drawable.akundefault)
+                }
+
+                // Biodata sudah tersedia
+                binding.cardWarning.visibility = View.GONE
+                binding.btnIsiBiodata.visibility = View.GONE
+
+                // 4. Tampilkan status verifikasi
+                when (identity.status_verifikasi) {
+                    "verified" -> {
+                        binding.tvStatusBelum.visibility = View.GONE
+                        binding.tvStatusSudah.visibility = View.VISIBLE
+                        binding.tvStatusSudah.text =
+                            "ID Pendaki: ${identity.id_bio}"
+                    }
+
+                    "unverified" -> {
+                        binding.tvStatusSudah.visibility = View.GONE
+                        binding.tvStatusBelum.visibility = View.VISIBLE
+                        binding.tvStatusBelum.text = "Akun Anda di Unverified Admin"
+                    }
+
+                    else -> {
+                        binding.tvStatusSudah.visibility = View.GONE
+                        binding.tvStatusBelum.visibility = View.VISIBLE
+                        binding.tvStatusBelum.text =
+                            "Akun sedang diverifikasi admin"
+                    }
+                }
+
+                // Simpan informasi profil
+                requireContext()
+                    .getSharedPreferences("profile_data", 0)
+                    .edit()
+                    .putBoolean("is_biodata_filled", true)
+                    .putString("user_name", fullName)
+                    .putString(
+                        "verification_status",
+                        identity.status_verifikasi
+                    )
+                    .putString("id_pendaki", identity.id_bio)
+                    .apply()
+
             } catch (e: Exception) {
+                e.printStackTrace()
                 showDefaultProfile()
             }
         }
-
     }
 
     private fun getPendakiIdentity(token: String) {
@@ -247,6 +299,8 @@ class ProfileFragment : Fragment() {
     private fun showDefaultProfile() {
         binding.tvUserName.text = "Pengguna Baru"
 
+        binding.fotoProfile.setImageResource(R.drawable.akundefault)
+
         binding.btnIsiBiodata.visibility = View.VISIBLE
 
         binding.cardWarning.visibility = View.VISIBLE
@@ -255,6 +309,15 @@ class ProfileFragment : Fragment() {
         binding.tvStatusBelum.text = "Akun belum divalidasi"
 
         binding.tvStatusSudah.visibility = View.GONE
+
+        requireContext()
+            .getSharedPreferences("profile_data", 0)
+            .edit()
+            .putBoolean("is_biodata_filled", false)
+            .remove("user_name")
+            .remove("id_pendaki")
+            .remove("verification_status")
+            .apply()
     }
 
 

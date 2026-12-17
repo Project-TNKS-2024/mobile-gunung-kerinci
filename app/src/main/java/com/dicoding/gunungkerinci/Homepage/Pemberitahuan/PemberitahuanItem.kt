@@ -1,8 +1,10 @@
+
 package com.dicoding.gunungkerinci.Homepage.Pemberitahuan
 
-class PemberitahuanItem (
+data class PemberitahuanItem(
+    val id: String,
     val judul: String,
     val deskripsi: String,
     val waktu: String,
-    val isBlue: Boolean   // true = background biru, false = putih
+    var isBlue: Boolean
 )

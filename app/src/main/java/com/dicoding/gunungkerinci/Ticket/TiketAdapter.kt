@@ -34,9 +34,15 @@ class TiketAdapter(
             // Periksa apakah Draft sudah melewati 24 jam
             val draftKedaluwarsa = isDraftPaymentExpired(data)
 
+            // Periksa kedaluwarsa tanggal masuk untuk pengisian data pendaki
+            val pendaftaranKedaluwarsa = isDraftRegistrationExpired(data)
+
             binding.textStatusTiket.text = when {
                 // Draft pembayaran sudah melewati 24 jam
                 draftKedaluwarsa -> "Dibatalkan"
+
+                // Draft pengisian data pendaki sudah melewati tanggal masuk
+                pendaftaranKedaluwarsa -> "Dibatalkan"
 
                 statusPembayaran == "pending" -> "Menunggu Konfirmasi"
                 statusPembayaran == "failed" -> "Dibatalkan"
@@ -56,7 +62,7 @@ class TiketAdapter(
 
             // Tanggal booking
             binding.tanggalBooking.text =
-                formatTanggal(data.tanggal_masuk)
+                formatTanggal(data.created_at)
 
             // Gate masuk & keluar
             binding.tanggalMasuk.text =
@@ -101,7 +107,7 @@ class TiketAdapter(
                 ?.bukti_pembayaran
 
 
-            // KONDISI KHUSUS:
+            // KONDISI KHUSUS 1:
             // Draft pembayaran sudah melewati 24 jam
             // dan belum mengunggah bukti pembayaran.
             if (isDraftPaymentExpired(data)) {
@@ -126,6 +132,29 @@ class TiketAdapter(
                 return
             }
 
+            // KONDISI KHUSUS 2:
+            // Pembayaran ditolak oleh admin.
+            if (statusPembayaran == "failed") {
+
+                binding.cardInfoTiket.setBackgroundResource(
+                    R.drawable.border_bgbatal
+                )
+
+                binding.backgroundInfoTiket.setBackgroundResource(
+                    R.drawable.border_batal
+                )
+
+                binding.iconInfoTiket.setImageResource(
+                    R.drawable.ic_batal
+                )
+
+                binding.textInfoTiket.text =
+                    "Pembayaran di tolak, lakukan pengiriman ulang bukti pembayaran untuk tiket ini"
+
+                binding.cardInfoTiket.visibility = View.VISIBLE
+
+                return
+            }
 
             // KONDISI 1:
             // Tiket sudah disetujui dan memiliki unique_code.
@@ -168,16 +197,7 @@ class TiketAdapter(
             // Draft pada tahap pengisian data pendaki.
             if (data.status_booking == 1 || data.status_booking == 2) {
 
-                val hariIni = SimpleDateFormat(
-                    "yyyy-MM-dd",
-                    Locale.getDefault()
-                ).format(Date())
-
-                val tanggalMasuk = data.tanggal_masuk
-
-                // Peringatan hanya muncul apabila tanggal masuk
-                // benar-benar sudah terlewati.
-                if (hariIni > tanggalMasuk) {
+                if (isDraftRegistrationExpired(data)) {
 
                     binding.cardInfoTiket.setBackgroundResource(
                         R.drawable.border_bgpastikan
@@ -192,9 +212,10 @@ class TiketAdapter(
                     )
 
                     binding.textInfoTiket.text =
-                        "Tanggal masuk sudah tidak tersedia, silahkan ubah pesanan Anda"
+                        "Batas waktu penyelesaian pendaftaran telah berakhir"
 
                     binding.cardInfoTiket.visibility = View.VISIBLE
+
                 } else {
                     binding.cardInfoTiket.visibility = View.GONE
                 }
@@ -206,7 +227,6 @@ class TiketAdapter(
             binding.cardInfoTiket.visibility = View.GONE
         }
     }
-
 
     private fun isDraftPaymentExpired(
         data: BookingDetailData
@@ -231,6 +251,28 @@ class TiketAdapter(
 
         val batasWaktu = waktuDraft + (24 * 60 * 60 * 1000L)
 
+        return System.currentTimeMillis() >= batasWaktu
+    }
+
+    private fun isDraftRegistrationExpired(
+        data: BookingDetailData
+    ): Boolean {
+
+        // Hanya berlaku untuk Draft pengisian data pendaki.
+        if (data.status_booking !in listOf(1, 2)) return false
+
+        // Ambil waktu terakhir pengguna menyimpan Draft.
+        val draftRegistrationAt = data.draft_registration_at
+            ?: return false
+
+        // Konversi waktu menjadi timestamp.
+        val waktuDraft = parseDraftPaymentTime(draftRegistrationAt)
+            ?: return false
+
+        // Batas kedaluwarsa adalah 24 jam sejak booking dibuat.
+        val batasWaktu = waktuDraft + (24 * 60 * 60 * 1000L)
+
+        // Kedaluwarsa jika sudah melewati 24 jam.
         return System.currentTimeMillis() >= batasWaktu
     }
 
@@ -302,23 +344,6 @@ class TiketAdapter(
     override fun getItemCount(): Int {
         return listTiket.size
     }
-
-    /*private fun getStatusTiket(data: BookingDetailData): String {
-
-        val tanggalMasuk = data.tanggal_masuk
-        val tanggalKeluar = data.tanggal_keluar
-
-        val hariIni = SimpleDateFormat(
-            "yyyy-MM-dd",
-            Locale.getDefault()
-        ).format(Date())
-
-        return when {
-            hariIni < tanggalMasuk -> "Disetujui"
-            hariIni <= tanggalKeluar -> "Aktif"
-            else -> "Selesai"
-        }
-    }*/
 
     private fun getStatusTiket(data: BookingDetailData): String {
         return when (data.status_booking) {

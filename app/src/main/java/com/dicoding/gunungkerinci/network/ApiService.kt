@@ -35,6 +35,10 @@ import com.dicoding.gunungkerinci.model.SimpanFormulirResponse
 import com.dicoding.gunungkerinci.model.TambahPendakiRequest
 import com.dicoding.gunungkerinci.model.TambahPendakiResponse
 import com.dicoding.gunungkerinci.model.UploadPaymentResponse
+import com.dicoding.gunungkerinci.model.NotifikasiListResponse
+import com.dicoding.gunungkerinci.model.NotifikasiSingleResponse
+import com.dicoding.gunungkerinci.model.NotifikasiUnreadCountResponse
+import retrofit2.http.PUT
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Response
@@ -121,7 +125,9 @@ interface ApiService {
         @Part("kabupaten_kota") kabupaten: RequestBody?,
         @Part("kecamatan") kecamatan: RequestBody?,
 
-        @Part lampiran_identitas: MultipartBody.Part?
+        @Part lampiran_identitas: MultipartBody.Part?,
+
+        @Part avatar: MultipartBody.Part?
     ): Response<BaseResponse<Unit>>
 
 
@@ -266,16 +272,6 @@ interface ApiService {
         @Body request: TambahPendakiRequest
     ): Response<TambahPendakiResponse>
 
-    /*
-    @POST("api/booking/formulir/update")
-    @Headers(
-        "Accept: application/json"
-    )
-    suspend fun updatePendaki(
-        @Body request: UpdatePendakiRequest
-    ): Response<UpdatePendakiResponse>
-     */
-
     @POST("api/booking/formulir")
     @Headers(
         "Accept: application/json"
@@ -326,5 +322,21 @@ interface ApiService {
     suspend fun getDetailTiket(
         @Path("id") paketId: Int
     ): Response<DetailTiketResponse>
+
+
+    @GET("api/notifikasi")
+    suspend fun getNotifikasi(): Response<NotifikasiListResponse>
+
+    @GET("api/notifikasi/unread-count")
+    suspend fun getUnreadNotifikasiCount(): Response<NotifikasiUnreadCountResponse>
+
+    @PUT("api/notifikasi/{id}/read")
+    suspend fun markNotifikasiAsRead(
+        @Path("id") id: String
+    ): Response<NotifikasiSingleResponse>
+
+    @PUT("api/notifikasi/read-all")
+    suspend fun markAllNotifikasiAsRead(): Response<NotifikasiSingleResponse>
+
 
 }

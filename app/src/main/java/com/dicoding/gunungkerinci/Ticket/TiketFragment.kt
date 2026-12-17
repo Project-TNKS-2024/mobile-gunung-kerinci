@@ -63,58 +63,76 @@ class TiketFragment : Fragment() {
                 ?.lastOrNull()
                 ?.bukti_pembayaran
 
-            // Periksa apakah Draft pembayaran sudah kedaluwarsa.
-            val draftKedaluwarsa = isDraftPaymentExpired(booking)
+            // Kondisi 1: Draft pembayaran melewati 24 jam.
+            val draftPembayaranKedaluwarsa =
+                isDraftPaymentExpired(booking)
 
-            // KONDISI KHUSUS: Draft pembayaran kedaluwarsa.
-            if (draftKedaluwarsa) {
+            // Kondisi 2: Draft Data Pendaki melewati 24 jam.
+            val draftPendaftaranKedaluwarsa =
+                isDraftRegistrationExpired(booking)
+
+            Log.d(
+                "KLIK_DRAFT",
+                """
+                Booking ID: ${booking.id}
+                Status Booking: ${booking.status_booking}
+                Draft Pembayaran Kedaluwarsa: $draftPembayaranKedaluwarsa
+                Draft Pendaftaran Kedaluwarsa: $draftPendaftaranKedaluwarsa
+                Draft Registration At: ${'$'}{booking.draft_registration_at}
+                Bukti Pembayaran: $buktiPembayaran
+                """.trimIndent()
+            )
+
+            // Kedua kondisi kedaluwarsa menampilkan popup yang sama.
+            if (
+                draftPembayaranKedaluwarsa ||
+                draftPendaftaranKedaluwarsa
+            ) {
                 tampilkanPopupDraftKedaluwarsa(booking)
                 return@TiketAdapter
             }
 
-            val hariIni = SimpleDateFormat(
-                "yyyy-MM-dd",
-                Locale.getDefault()
-            ).format(Date())
 
-            val tanggalSudahLewat = hariIni > booking.tanggal_masuk
 
-            val intent = when (booking.status_booking) {
+            // Booking yang belum kedaluwarsa tetap mengikuti alur sebelumnya.
+            val intent = when {
 
-                1, 2 -> {
-                    if (tanggalSudahLewat) {
-                        Intent(
-                            requireContext(),
-                            CekKuotaTiketActivity::class.java
-                        ).apply {
-                            putExtra("booking_id", booking.id)
-                            putExtra("paket_id", booking.gktiket?.id ?: 0)
-                            putExtra("mode_rebooking", true)
-                        }
-                    } else {
-                        Intent(
-                            requireContext(),
-                            TiketDataPendakiActivity::class.java
-                        )
-                    }
-                }
+                // Pembayaran ditolak admin.
+                buktiPembayaran != null &&
+                        booking.pembayaran
+                            ?.lastOrNull()
+                            ?.status
+                            ?.equals("failed", ignoreCase = true) == true -> {
 
-                3 -> {
-                    if (!buktiPembayaran.isNullOrBlank()) {
-                        Intent(
-                            requireContext(),
-                            BuktiPembayaranActivity::class.java
-                        )
-                    } else {
-                        Intent(
-                            requireContext(),
-                            PembayaranActivity::class.java
-                        )
-                    }
-                }
-
-                else -> {
                     Intent(
+                        requireContext(),
+                        PembayaranActivity::class.java
+                    )
+                }
+
+                // Booking yang belum kedaluwarsa tetap mengikuti alur sebelumnya.
+                else -> when (booking.status_booking) {
+
+                    1, 2 -> Intent(
+                        requireContext(),
+                        TiketDataPendakiActivity::class.java
+                    )
+
+                    3 -> {
+                        if (!buktiPembayaran.isNullOrBlank()) {
+                            Intent(
+                                requireContext(),
+                                BuktiPembayaranActivity::class.java
+                            )
+                        } else {
+                            Intent(
+                                requireContext(),
+                                PembayaranActivity::class.java
+                            )
+                        }
+                    }
+
+                    else -> Intent(
                         requireContext(),
                         BuktiPembayaranActivity::class.java
                     )
@@ -122,17 +140,6 @@ class TiketFragment : Fragment() {
             }
 
             intent.putExtra("booking_id", booking.id)
-
-            Log.d(
-                "KLIK_DRAFT",
-                """
-        Booking ID: ${booking.id}
-        Status Booking: ${booking.status_booking}
-        Draft Kedaluwarsa: $draftKedaluwarsa
-        Bukti Pembayaran: $buktiPembayaran
-        Tujuan: ${intent.component?.className}
-        """.trimIndent()
-            )
 
             startActivity(intent)
         }
@@ -281,12 +288,6 @@ class TiketFragment : Fragment() {
                             if (draft) {
                                 isDraftBooking(booking)
                             } else {
-                                /*
-                                booking.pembayaran
-                                    ?.lastOrNull()
-                                    ?.status
-                                    ?.equals("success", ignoreCase = true) == true
-                                 */
                                 booking.status_booking in listOf(4, 5, 6, 7, 8, 40, 50)
                             }
                         }
@@ -435,6 +436,49 @@ class TiketFragment : Fragment() {
 
         return System.currentTimeMillis() >= batasWaktu
     }
+
+
+    private fun isDraftRegistrationExpired(
+        booking: BookingDetailData
+    ): Boolean {
+
+        // Hanya berlaku untuk Draft Data Pendaki.
+        if (booking.status_booking !in listOf(1, 2)) return false
+
+        // Ambil waktu terakhir pengguna menyimpan Draft.
+        val draftRegistrationAt = booking.draft_registration_at
+            ?: return false
+
+        val waktuDraft = try {
+            val tanggal = draftRegistrationAt
+                .trim()
+                .replace("T", " ")
+                .substring(0, 19)
+
+            val formatter = SimpleDateFormat(
+                "yyyy-MM-dd HH:mm:ss",
+                Locale.US
+            ).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+                isLenient = false
+            }
+
+            formatter.parse(tanggal)?.time
+
+        } catch (e: Exception) {
+            Log.e(
+                "DRAFT_TIMER",
+                "Gagal membaca draft_registration_at: $draftRegistrationAt",
+                e
+            )
+            null
+        } ?: return false
+
+        val batasWaktu = waktuDraft + (24 * 60 * 60 * 1000L)
+
+        return System.currentTimeMillis() >= batasWaktu
+    }
+
 
     private fun tampilkanPopupDraftKedaluwarsa(
         booking: BookingDetailData

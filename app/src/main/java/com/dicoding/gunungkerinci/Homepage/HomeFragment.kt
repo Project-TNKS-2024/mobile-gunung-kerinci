@@ -122,7 +122,9 @@ class HomeFragment : Fragment() {
 
                         val imageUrl =
                             if (destinasi.gambar_destinasi.isNotEmpty()) {
-                                "https://eticket-tnks.fst.unja.ac.id/${destinasi.gambar_destinasi[0].src}"
+                                ApiConfig.getImageUrl(
+                                    destinasi.gambar_destinasi[0].src
+                                )
                             } else {
                                 ""
                             }
@@ -204,25 +206,6 @@ class HomeFragment : Fragment() {
                 }
 
                 val semuaBooking = body.data ?: emptyList()
-
-                /*val hariIni = SimpleDateFormat(
-                    "yyyy-MM-dd",
-                    Locale.getDefault()
-                ).format(Date())
-
-                val tiketAktif = semuaBooking.firstOrNull { booking ->
-
-                    val statusPembayaran = booking.pembayaran
-                        ?.lastOrNull()
-                        ?.status
-                        ?.equals("success", ignoreCase = true) == true
-
-                    val tanggalAktif =
-                        hariIni >= booking.tanggal_masuk &&
-                                hariIni <= booking.tanggal_keluar
-
-                    statusPembayaran && tanggalAktif
-                }*/
 
                 val tiketAktif = semuaBooking.firstOrNull { booking ->
                     booking.status_booking == 6
