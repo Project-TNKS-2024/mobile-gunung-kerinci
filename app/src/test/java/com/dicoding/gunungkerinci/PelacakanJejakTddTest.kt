@@ -22,18 +22,48 @@ class PelacakanJejakTddTest {
 
     @Test
     fun `TDD-A01 - QR valid terbaca sedangkan format salah dan kosong ditolak`() {
-        assertEquals(4, CheckpointQrParser.parse("TNKS_CHECKPOINT:4")?.postId)
-        assertNull(CheckpointQrParser.parse("bukan-qr-checkpoint"))
+        val coordinator = QrCheckInCoordinator(
+            isAlreadyRecorded = { false },
+            send = { _, _, _ -> error("tidak dipanggil saat prepare") },
+            shouldQueue = { _, _ -> false },
+            saveToQueue = { _, _, _ -> false }
+        )
+        fun input(raw: String?) = QrCheckInInput(
+            rawValue = raw,
+            latitude = -1.7312,
+            longitude = 101.2645,
+            altitude = null,
+            accuracy = null,
+            batteryLevel = null,
+            locationRecordedAt = null,
+            expectedPostId = null,
+            expectedPhase = null,
+            activePhase = TrackingPhase.NAIK.serialized,
+            nearbyPostId = null,
+            nearbyPostName = null,
+            postName = { if (it == 4) "Batu Lumut" else null },
+            postForQr = { qr -> if (qr == "TNKS_CHECKPOINT:KERSIK-BATU-LUMUT") 4 else null }
+        )
+
+        val valid = coordinator.prepare(input("TNKS_CHECKPOINT:KERSIK-BATU-LUMUT"))
+        assertEquals(QrCheckInPreparation.Ready(postId = 4, phase = TrackingPhase.NAIK.serialized), valid)
+        assertTrue(coordinator.prepare(input("bukan-qr-checkpoint")) is QrCheckInPreparation.Invalid)
         for (qr in listOf(null, "", "   ")) {
-            assertNull(CheckpointQrParser.parse(qr))
+            assertTrue(coordinator.prepare(input(qr)) is QrCheckInPreparation.Invalid)
         }
     }
 
     @Test
-    fun `TDD-A02 - koordinat dalam rentang diterima dan di luar rentang ditolak`() {
-        assertNull(CheckpointQrCheckInValidator.errorMessage("TNKS_CHECKPOINT:4", -1.6975, 101.2635))
-        assertEquals("Latitude tidak valid", CheckpointQrCheckInValidator.errorMessage("TNKS_CHECKPOINT:4", -100.0, 101.2635))
-        assertEquals("Longitude tidak valid", CheckpointQrCheckInValidator.errorMessage("TNKS_CHECKPOINT:4", -1.6975, 200.0))
+    fun `TDD-A02 - koordinat valid diterima sedangkan kosong atau di luar rentang ditolak`() {
+        val qr = "TNKS_CHECKPOINT:KERSIK-BATU-LUMUT"
+        assertNull(CheckpointQrCheckInValidator.errorMessage(qr, -1.6975, 101.2635))
+        assertNotNull("Latitude kosong harus ditolak", CheckpointQrCheckInValidator.errorMessage(qr, null, 101.2635))
+        assertNotNull("Longitude kosong harus ditolak", CheckpointQrCheckInValidator.errorMessage(qr, -1.6975, null))
+        assertNotNull("Koordinat kosong harus ditolak", CheckpointQrCheckInValidator.errorMessage(qr, null, null))
+        assertEquals("Latitude tidak valid", CheckpointQrCheckInValidator.errorMessage(qr, Double.NaN, 101.2635))
+        assertEquals("Longitude tidak valid", CheckpointQrCheckInValidator.errorMessage(qr, -1.6975, Double.POSITIVE_INFINITY))
+        assertEquals("Latitude tidak valid", CheckpointQrCheckInValidator.errorMessage(qr, -100.0, 101.2635))
+        assertEquals("Longitude tidak valid", CheckpointQrCheckInValidator.errorMessage(qr, -1.6975, 200.0))
     }
 
     @Test
@@ -107,15 +137,47 @@ class PelacakanJejakTddTest {
             hiker("anggota-3", "Cici")
         )
         val marks = listOf(LocalMemberMark(postId = 4, pendakiId = "anggota-1", pending = true, phase = "naik"))
-        val members = TrackingProgressUiMapper.toMembers(hikers, 4, "naik", marks)
+        val serverNotes = listOf(
+            CheckpointMemberNote(
+                pendakiId = "anggota-3",
+                postId = 4,
+                phase = "naik",
+                note = "Versi server dari perangkat lain",
+                version = 2
+            )
+        )
+        val localNotes = listOf(
+            LocalMemberNote(
+                postId = 4,
+                pendakiId = "anggota-3",
+                phase = "naik",
+                note = "Teks lokal yang harus tetap pulih",
+                pending = false,
+                rejectedReason = "Catatan sudah diubah dari perangkat lain."
+            )
+        )
+        val members = TrackingProgressUiMapper.toMembers(
+            hikers = hikers,
+            postId = 4,
+            phase = "naik",
+            localMarks = marks,
+            notes = serverNotes,
+            localNotes = localNotes
+        )
         assertTrue(members[0].checked)
         assertTrue(members[0].pending)
         assertTrue(members[1].checked)
         assertFalse(members[1].pending)
         assertFalse(members[2].checked)
         assertFalse(members[2].pending)
-        assertTrue(TrackingProgressUiMapper.toMembers(hikers, 4, "turun", marks).none { it.checked || it.pending })
-        assertTrue(TrackingProgressUiMapper.toMembers(hikers, 1, "naik", marks).none { it.checked || it.pending })
+        assertEquals("Teks lokal yang harus tetap pulih", members[2].note)
+        assertEquals("Versi server dari perangkat lain", members[2].conflictServerNote)
+        assertEquals("Catatan sudah diubah dari perangkat lain.", members[2].noteRejectedReason)
+
+        val faseLain = TrackingProgressUiMapper.toMembers(hikers, 4, "turun", marks, serverNotes, localNotes)
+        assertTrue(faseLain.none { it.checked || it.pending || it.note.isNotEmpty() || it.conflictServerNote != null })
+        val posLain = TrackingProgressUiMapper.toMembers(hikers, 1, "naik", marks, serverNotes, localNotes)
+        assertTrue(posLain.none { it.checked || it.pending || it.note.isNotEmpty() || it.conflictServerNote != null })
     }
 
     @Test

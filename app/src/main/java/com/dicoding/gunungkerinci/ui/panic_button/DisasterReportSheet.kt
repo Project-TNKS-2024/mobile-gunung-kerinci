@@ -65,7 +65,7 @@ internal fun DisasterReportSheet(
     var lampiranUri by remember { mutableStateOf<Uri?>(null) }
     var lampiranName by remember { mutableStateOf("") }
     var lampiranMime by remember { mutableStateOf<String?>(null) }
-    var lampiranSize by remember { mutableStateOf(0L) }
+    var lampiranSize by remember { mutableStateOf<Long?>(null) }
     // Setelah tersimpan lokal, form tidak lagi dapat diedit pada tampilan ini.
     val saved = uiState.savedReportId != null
     val editable = !uiState.isSending && !saved
@@ -75,7 +75,7 @@ internal fun DisasterReportSheet(
         lampiranUri = uri
         lampiranName = uri?.let { context.getFileName(it) }.orEmpty()
         lampiranMime = uri?.let { context.contentResolver.getType(it) }
-        lampiranSize = uri?.let { context.getFileSize(it) } ?: 0L
+        lampiranSize = uri?.let { context.getFileSize(it) }
         error = null
     }
 
@@ -240,10 +240,10 @@ private fun android.content.Context.getFileName(uri: Uri): String {
     return uri.lastPathSegment ?: "lampiran_bencana.jpg"
 }
 
-private fun android.content.Context.getFileSize(uri: Uri): Long {
+private fun android.content.Context.getFileSize(uri: Uri): Long? {
     contentResolver.query(uri, null, null, null, null)?.use { cursor ->
         val idx = cursor.getColumnIndex(OpenableColumns.SIZE)
-        if (idx >= 0 && cursor.moveToFirst()) return cursor.getLong(idx)
+        if (idx >= 0 && cursor.moveToFirst() && !cursor.isNull(idx)) return cursor.getLong(idx)
     }
-    return 0L
+    return null
 }

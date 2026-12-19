@@ -42,15 +42,18 @@ class SosTddTest {
         assertNull(SosCallTarget.prepare(listOf(contact.copy(telLink = ""))))
     }
 
-    // C03: periksa isian wajib serta format dan ukuran lampiran.
+    // C03: periksa isian wajib serta kehadiran, format, dan ukuran lampiran.
     @Test
-    fun `TDD-C03 - laporan memerlukan isian wajib sedangkan lampiran opsional harus sesuai`() {
-        assertNull(DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1"))
-        assertNotNull("Jenis bencana kosong harus ditolak", DisasterReportValidator.error("", "Deskripsi", "Pos 1"))
-        assertNotNull("Deskripsi kosong harus ditolak", DisasterReportValidator.error("Banjir", "", "Pos 1"))
-        assertNotNull("Keterangan lokasi kosong harus ditolak", DisasterReportValidator.error("Banjir", "Deskripsi", ""))
+    fun `TDD-C03 - laporan memerlukan isian wajib dan lampiran yang sesuai`() {
         assertNull(DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1", "image/jpeg", 5L * 1024 * 1024))
+        assertNull(DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1", "image/png", 1024L))
+        assertNotNull("Jenis bencana kosong harus ditolak", DisasterReportValidator.error("", "Deskripsi", "Pos 1", "image/jpeg", 1000L))
+        assertNotNull("Deskripsi kosong harus ditolak", DisasterReportValidator.error("Banjir", "", "Pos 1", "image/jpeg", 1000L))
+        assertNotNull("Keterangan lokasi kosong harus ditolak", DisasterReportValidator.error("Banjir", "Deskripsi", "", "image/jpeg", 1000L))
+        assertNotNull("Laporan tanpa lampiran harus ditolak", DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1", null, null))
+        assertNotNull("Lampiran kosong harus ditolak", DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1", "   ", 1000L))
         assertNotNull("Format lampiran tidak sesuai harus ditolak", DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1", "application/pdf", 1000L))
+        assertNotNull("Ukuran lampiran 0 byte harus ditolak", DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1", "image/jpeg", 0L))
         assertNotNull("Ukuran lampiran melebihi batas harus ditolak", DisasterReportValidator.error("Banjir", "Deskripsi", "Pos 1", "image/jpeg", 6L * 1024 * 1024))
     }
 

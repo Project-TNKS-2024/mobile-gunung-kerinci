@@ -1,6 +1,6 @@
 package com.dicoding.gunungkerinci.ui.panic_button
 
-/** Validasi form laporan bencana. Lampiran mengikuti backend: jpeg/png/jpg, maksimal 5 MB. */
+/** Validasi form laporan bencana. Lampiran wajib diisi dan mengikuti backend: jpeg/png/jpg, maksimal 5 MB. */
 internal object DisasterReportValidator {
 
     private val ALLOWED_MIME = setOf("image/jpeg", "image/jpg", "image/png")
@@ -20,10 +20,9 @@ internal object DisasterReportValidator {
         if (deskripsi.trim().length > 2000) return "Deskripsi maksimal 2000 karakter"
         if (lokasi.trim().length > 255) return "Lokasi maksimal 255 karakter"
 
-        if (lampiranMime != null) {
-            if (lampiranMime.lowercase() !in ALLOWED_MIME) return "Lampiran tidak valid"
-            if (lampiranBytes != null && lampiranBytes > MAX_FILE_BYTES) return "Lampiran tidak valid"
-        }
+        if (lampiranMime.isNullOrBlank()) return "Lampiran foto wajib dipilih"
+        if (lampiranMime.trim().lowercase() !in ALLOWED_MIME) return "Lampiran tidak valid"
+        if (lampiranBytes != null && (lampiranBytes <= 0L || lampiranBytes > MAX_FILE_BYTES)) return "Lampiran tidak valid"
 
         return null
     }

@@ -51,11 +51,18 @@ class PeringatanDiniTddTest {
     // B01: daftar kosong atau pencabutan menghapus peringatan dan menutup popup pada state.
     @Test
     fun `TDD-B01 - daftar kosong dan pencabutan membersihkan peringatan serta popup`() {
-        val kosong = PeringatanDiniReducer.fromWarnings(emptyList())
+        val (kosong, kosongShownId) = PeringatanDiniReducer.onNewWarnings(PeringatanDiniUiState(), emptyList(), null)
         assertNull(kosong.activeWarning)
         assertFalse(kosong.popupVisible)
-        val sebelumnya = PeringatanDiniReducer.fromWarnings(listOf(warning(5, "high")))
-        val (hasil, shownId) = PeringatanDiniReducer.onNewWarnings(sebelumnya, emptyList(), 5)
+        assertNull(kosong.errorMessage)
+        assertNull(kosongShownId)
+        val (sebelumnya, shownIdSebelum) = PeringatanDiniReducer.onNewWarnings(
+            PeringatanDiniUiState(),
+            listOf(warning(5, "high")),
+            null
+        )
+        assertEquals(5, shownIdSebelum)
+        val (hasil, shownId) = PeringatanDiniReducer.onNewWarnings(sebelumnya, emptyList(), shownIdSebelum)
         assertNull(hasil.activeWarning)
         assertFalse(hasil.popupVisible)
         assertNull(hasil.errorMessage)
@@ -75,12 +82,13 @@ class PeringatanDiniTddTest {
     @Test
     fun `TDD-B03 - popup yang ditutup tidak berulang dan dapat dibuka kembali`() {
         val warning = warning(5, "high")
-        val awal = PeringatanDiniReducer.fromWarnings(listOf(warning))
+        val (awal, shownId) = PeringatanDiniReducer.onNewWarnings(PeringatanDiniUiState(), listOf(warning), null)
         assertTrue(awal.popupVisible)
+        assertEquals(5, shownId)
         val ditutup = PeringatanDiniReducer.dismissPopup(awal)
         assertFalse(ditutup.popupVisible)
         assertEquals(warning, ditutup.activeWarning)
-        val (polling, _) = PeringatanDiniReducer.onNewWarnings(ditutup, listOf(warning), 5)
+        val (polling, _) = PeringatanDiniReducer.onNewWarnings(ditutup, listOf(warning), shownId)
         assertFalse(polling.popupVisible)
         assertEquals(warning, polling.activeWarning)
         val dibuka = PeringatanDiniReducer.showPopup(polling)
@@ -104,9 +112,13 @@ class PeringatanDiniTddTest {
         prepareMonitoring()
         for (code in listOf(401, 403)) {
             WarningReceiptStore(context).clear()
-            val awal = PeringatanDiniReducer.fromCache(listOf(warning(5, "high")), "14.30")
+            val awal = PeringatanDiniReducer.showPopup(
+                PeringatanDiniReducer.fromCache(listOf(warning(5, "high")), "14.30")
+            )
+            assertTrue(awal.popupVisible)
             val ditolak = PeringatanDiniReducer.fromError(awal, "Tidak dapat diakses ($code)", isTerminal = true)
             assertNull(ditolak.activeWarning)
+            assertFalse(ditolak.popupVisible)
             assertFalse(ditolak.isStale)
             val controller = Robolectric.buildService(WarningMonitoringService::class.java).create()
             try {

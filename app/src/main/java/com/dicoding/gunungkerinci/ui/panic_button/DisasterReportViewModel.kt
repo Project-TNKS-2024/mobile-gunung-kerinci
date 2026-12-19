@@ -78,6 +78,10 @@ internal class DisasterReportViewModel(private val repository: DisasterReportRep
             _uiState.update { it.copy(errorMessage = validation) }
             return
         }
+        if (attachmentUri == null) {
+            _uiState.update { it.copy(errorMessage = "Lampiran foto wajib dipilih") }
+            return
+        }
         val location = state.location
         val ageMs = location?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1_000_000 }
         if (location == null || ageMs == null || ageMs !in 0..LokasiProvider.UMUR_MAKS_MS || !LokasiProvider.layak(location.time)) {

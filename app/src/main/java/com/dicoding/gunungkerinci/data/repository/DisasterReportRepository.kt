@@ -42,7 +42,7 @@ internal class DisasterReportRepository(private val api: ApiService, context: Co
 
     fun observeLocal(owners: List<String>) = dao.observeReports(owners)
 
-    // Salin lampiran jika ada dan simpan laporan ke Room sebelum dijadwalkan.
+    // Salin lampiran wajib dan simpan laporan ke Room sebelum dijadwalkan.
     suspend fun save(
         token: String, potensi: String, deskripsi: String, lokasi: String,
         location: Location, attachmentUri: Uri?, attachmentMime: String?
@@ -54,33 +54,33 @@ internal class DisasterReportRepository(private val api: ApiService, context: Co
             ?: tokenOwner(token)
         var file: File? = null
         try {
-            if (attachmentUri != null) {
-                require(attachmentMime in setOf("image/jpeg", "image/jpg", "image/png")) { "Lampiran tidak valid" }
-                val directory = File(context.filesDir, "pending_disaster_reports")
-                check(directory.isDirectory || directory.mkdirs()) { "Penyimpanan laporan tidak tersedia." }
-                val target = File(directory, "$id.${if (attachmentMime == "image/png") "png" else "jpg"}")
-                file = target
-                context.contentResolver.openInputStream(attachmentUri)?.use { input ->
-                    target.outputStream().use { output ->
-                        val buffer = ByteArray(8192)
-                        var total = 0L
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= 5L * 1024 * 1024) { "Ukuran foto maksimal 5 MB." }
-                            output.write(buffer, 0, count)
-                        }
-                        require(total > 0) { "Foto kosong atau tidak dapat dibaca." }
+            val uri = requireNotNull(attachmentUri) { "Lampiran foto wajib dipilih" }
+            val normalizedMime = attachmentMime?.trim()?.lowercase()
+            require(normalizedMime in setOf("image/jpeg", "image/jpg", "image/png")) { "Lampiran tidak valid" }
+            val directory = File(context.filesDir, "pending_disaster_reports")
+            check(directory.isDirectory || directory.mkdirs()) { "Penyimpanan laporan tidak tersedia." }
+            val target = File(directory, "$id.${if (normalizedMime == "image/png") "png" else "jpg"}")
+            file = target
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 5L * 1024 * 1024) { "Ukuran foto maksimal 5 MB." }
+                        output.write(buffer, 0, count)
                     }
-                } ?: error("Foto tidak dapat dibaca. Pilih kembali foto.")
-            }
+                    require(total > 0) { "Foto kosong atau tidak dapat dibaca." }
+                }
+            } ?: error("Foto tidak dapat dibaca. Pilih kembali foto.")
             check(isCurrent(token)) { "Sesi berubah. Laporan belum disimpan." }
             dao.insert(PendingDisasterReportEntity(
                 id = id, ownerKey = owner, potensiBencana = potensi.trim(), deskripsi = deskripsi.trim(),
                 lokasi = lokasi.trim(), latitude = location.latitude, longitude = location.longitude,
                 locationRecordedAt = location.time, accuracy = if (location.hasAccuracy()) location.accuracy else null,
-                createdAt = System.currentTimeMillis(), attachmentPath = file?.absolutePath, attachmentMime = attachmentMime
+                createdAt = System.currentTimeMillis(), attachmentPath = file.absolutePath, attachmentMime = normalizedMime
             ))
         } catch (error: Exception) {
             file?.delete()
