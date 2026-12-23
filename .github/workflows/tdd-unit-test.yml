@@ -1,0 +1,56 @@
+name: TDD Unit Test (peringatan-dini-bahaya)
+
+on:
+  push:
+    branches:
+      - peringatan-dini-bahaya
+
+jobs:
+  tdd-unit-test:
+    name: Run Peringatan Dini Bahaya Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_ROOT" ] && [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Run debug unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --tests "com.dicoding.gunungkerinci.PeringatanDiniTddTest" --console=plain
+
+      - name: Print JUnit XML summary
+        if: always()
+        run: |
+          for xml in app/build/test-results/testDebugUnitTest/TEST-*.xml; do
+            if [ -f "$xml" ]; then
+              echo "=== $xml ==="
+              cat "$xml"
+            fi
+          done
+
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tdd-peringatan-dini-bahaya-report
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
