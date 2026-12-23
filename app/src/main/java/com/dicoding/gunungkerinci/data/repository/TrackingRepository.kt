@@ -46,8 +46,9 @@ class TrackingRepository(
         checkpointLogDao?.upsert(log)
     }
 
-    // Stub tahap Red TDD (rekonstruksi siklus Red -> Green)
-    suspend fun hasCheckedIn(bookingId: String, pendakiId: String, postId: Int, phase: String): Boolean = false
+    suspend fun hasCheckedIn(bookingId: String, pendakiId: String, postId: Int, phase: String): Boolean {
+        return (checkpointLogDao?.countExistingCheckIn(bookingId, pendakiId, postId, phase) ?: 0) > 0
+    }
 
     /** ID log di server untuk satu pos + fase — dipakai saat membatalkan kehadiran. */
     suspend fun getServerLogId(bookingId: String, pendakiId: String, postId: Int, phase: String): Int? {
