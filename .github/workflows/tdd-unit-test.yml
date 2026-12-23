@@ -1,13 +1,14 @@
-name: TDD Unit Test (pelacakan-jejak)
+name: TDD Unit Test Suite (All Features)
 
 on:
   push:
     branches:
-      - pelacakan-jejak
+      - satria-bahari
+  workflow_dispatch:
 
 jobs:
-  tdd-unit-test:
-    name: Run Pelacakan Jejak Unit Tests
+  tdd-all-features:
+    name: Run All TDD Unit Tests (29 Cases)
     runs-on: ubuntu-latest
 
     steps:
@@ -30,26 +31,112 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Run debug unit tests
+      - name: Run all debug unit tests (29 cases)
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest --tests "com.dicoding.gunungkerinci.PelacakanJejakTddTest" --console=plain
+          ./gradlew :app:testDebugUnitTest --console=plain
 
-      - name: Print JUnit XML summary
+      - name: Publish TDD Test Summary
         if: always()
+        shell: bash
         run: |
-          for xml in app/build/test-results/testDebugUnitTest/TEST-*.xml; do
-            if [ -f "$xml" ]; then
-              echo "=== $xml ==="
-              cat "$xml"
-            fi
-          done
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
 
-      - name: Upload unit test report
+          xml_files = sorted(glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"))
+          feature_labels = {
+              "PelacakanJejakTddTest": "Pelacakan Jejak (QR & GPS)",
+              "PeringatanDiniTddTest": "Peringatan Dini Bahaya",
+              "SosTddTest": "SOS (Panic Button)",
+          }
+
+          suite_rows = []
+          case_rows = []
+          total_tests = total_failed = total_skipped = 0
+          total_time = 0.0
+
+          for path in xml_files:
+              root = ET.parse(path).getroot()
+              cls_full = root.attrib.get("name", os.path.basename(path))
+              cls_short = cls_full.split(".")[-1]
+              tests = int(root.attrib.get("tests", 0))
+              failures = int(root.attrib.get("failures", 0))
+              errors = int(root.attrib.get("errors", 0))
+              skipped = int(root.attrib.get("skipped", 0))
+              failed = failures + errors
+              passed = tests - failed - skipped
+              elapsed = float(root.attrib.get("time", 0.0))
+
+              total_tests += tests
+              total_failed += failed
+              total_skipped += skipped
+              total_time += elapsed
+              rate = (passed / tests * 100.0) if tests else 0.0
+
+              suite_rows.append((
+                  feature_labels.get(cls_short, cls_short),
+                  cls_short,
+                  tests,
+                  passed,
+                  failed,
+                  rate,
+                  elapsed,
+              ))
+
+              for tc in root.findall("testcase"):
+                  name = tc.attrib.get("name", "")
+                  t = float(tc.attrib.get("time", 0.0))
+                  if tc.find("failure") is not None or tc.find("error") is not None:
+                      status = "❌ Gagal"
+                  elif tc.find("skipped") is not None:
+                      status = "⏭️ Dilewati"
+                  else:
+                      status = "✅ Lulus"
+                  case_rows.append((cls_short, name, status, t))
+
+          total_passed = total_tests - total_failed - total_skipped
+          total_rate = (total_passed / total_tests * 100.0) if total_tests else 0.0
+          badge = "✅ LULUS 100%" if total_tests > 0 and total_failed == 0 else "❌ ADA KEGAGALAN"
+
+          lines = [
+              "## Ringkasan Pengujian Unit TDD — Aplikasi Pendakian Gunung Kerinci",
+              "",
+              f"**Status Gabungan:** {badge} — **{total_passed}/{total_tests} kasus uji lulus ({total_rate:.0f}%)**, gagal: **{total_failed}**, dilewati: **{total_skipped}**, durasi total: **{total_time:.3f} dtk**.",
+              "",
+              "### Rekapitulasi Per Fitur",
+              "",
+              "| Fitur | Kelas Uji | Total | Lulus | Gagal | Keberhasilan | Durasi |",
+              "|---|---|---:|---:|---:|---:|---:|",
+          ]
+          for feat, cls_short, tests, passed, failed, rate, elapsed in suite_rows:
+              lines.append(f"| {feat} | `{cls_short}` | {tests} | {passed} | {failed} | {rate:.0f}% | {elapsed:.3f}s |")
+          lines.append(
+              f"| **Total Keseluruhan** | **3 Suite Uji** | **{total_tests}** | **{total_passed}** | **{total_failed}** | **{total_rate:.0f}%** | **{total_time:.3f}s** |"
+          )
+
+          lines += [
+              "",
+              "### Daftar Lengkap Kasus Uji (29 Skenario)",
+              "",
+              "| No | Kelas Uji | Kasus Uji | Status | Durasi |",
+              "|---:|---|---|---|---|",
+          ]
+          for idx, (cls_short, name, status, t) in enumerate(case_rows, 1):
+              lines.append(f"| {idx} | `{cls_short}` | `{name}` | {status} | {t:.3f}s |")
+
+          md = "\n".join(lines) + "\n"
+          print(md)
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as f:
+                  f.write(md)
+          PY
+
+      - name: Upload combined unit test report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: tdd-pelacakan-jejak-report
+          name: tdd-all-features-report
           path: |
             app/build/reports/tests/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/
