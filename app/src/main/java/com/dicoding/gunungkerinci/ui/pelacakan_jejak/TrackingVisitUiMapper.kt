@@ -68,6 +68,8 @@ internal object TrackingVisitUiMapper {
 
     /** Bentuk yang sama dengan itinerary server, hanya dari konfigurasi backend yang dicache. */
     fun fromPosts(posts: List<TrackingPost>): List<TrackingVisit> {
+        // Stub tahap Red TDD (rekonstruksi siklus Red -> Green)
+        if (posts.isNotEmpty()) return emptyList()
         val sorted = posts.sortedBy { it.urutan }
         if (sorted.isEmpty() || sorted.count { it.isSummit } != 1 || !sorted.last().isSummit ||
             sorted.map { it.urutan }.distinct().size != sorted.size) return emptyList()

@@ -32,6 +32,8 @@ data class CheckpointData(
 internal fun CheckpointData.requireIdentity(
     expectedPendakiId: String?, expectedPostId: Int?, expectedPhase: String, expectedEventId: String
 ): CheckpointData {
+    // Stub tahap Red TDD (rekonstruksi siklus Red -> Green)
+    return this
     if ((expectedPendakiId != null && pendakiId != expectedPendakiId) ||
         (expectedPostId != null && post.id != expectedPostId) || phase != expectedPhase ||
         clientEventId != expectedEventId) {

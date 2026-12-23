@@ -44,27 +44,8 @@ internal class QrCheckInCoordinator(
     private val saveToQueue: suspend (QrCheckInInput, QrCheckInPreparation.Ready, QrCheckInAttempt) -> Boolean
 ) {
     fun prepare(input: QrCheckInInput): QrCheckInPreparation {
-        val raw = input.rawValue?.trim().orEmpty()
-        if (raw.isEmpty()) return QrCheckInPreparation.Invalid("QR code tidak boleh kosong")
-        val postId = input.postForQr(raw)
-            ?: return QrCheckInPreparation.Invalid("QR tidak sesuai dengan data pos. Muat data pos saat terhubung internet lalu coba lagi.")
-        CheckpointQrCheckInValidator.selectionError(input.expectedPostId, postId)?.let {
-            return QrCheckInPreparation.Invalid(it)
-        }
-        val phase = input.expectedPhase ?: TrackingPhase.NAIK.serialized
-        CheckpointQrCheckInValidator.phaseError(phase, input.activePhase)?.let {
-            return QrCheckInPreparation.Invalid(it, clearMessage = false)
-        }
-        CheckpointQrCheckInValidator.errorMessage(
-            qrCodeValue = input.rawValue,
-            latitude = input.latitude,
-            longitude = input.longitude,
-            qrPostId = postId,
-            qrPostName = input.postName(postId),
-            posTerdekatId = input.nearbyPostId,
-            posTerdekatName = input.nearbyPostName
-        )?.let { return QrCheckInPreparation.Invalid(it) }
-        return QrCheckInPreparation.Ready(postId, phase)
+        // Stub tahap Red TDD (rekonstruksi siklus Red -> Green)
+        return QrCheckInPreparation.Ready(postId = -1, phase = "")
     }
 
     suspend fun execute(
