@@ -112,8 +112,6 @@ class WarningMonitoringService : Service() {
 
     // Pilih peringatan yang belum diterima, nyalakan alarm, lalu catat penerimaannya.
     internal fun acceptWarnings(token: String, warnings: List<PeringatanDini>) {
-        // Stub tahap Red TDD (rekonstruksi siklus Red -> Green)
-        if (token.isNotEmpty() || warnings.isEmpty()) return
         if (!sessionValid(token)) return
         if (!WarningNotifications.allowed(this)) {
             stopSelf()
