@@ -2,7 +2,8 @@ package com.dicoding.gunungkerinci.ui.panic_button
 
 import com.dicoding.gunungkerinci.model.SosCallOption
 
+/** Tujuan layanan telepon dari kontak pertama; null berarti kontak tidak tersedia. */
 internal object SosCallTarget {
-    // Stub tahap Red TDD (rekonstruksi siklus Red -> Green)
-    fun prepare(contacts: List<SosCallOption>): String? = "tel:invalid"
+    fun prepare(contacts: List<SosCallOption>): String? =
+        contacts.firstOrNull()?.telLink?.takeIf { it.isNotBlank() }
 }
