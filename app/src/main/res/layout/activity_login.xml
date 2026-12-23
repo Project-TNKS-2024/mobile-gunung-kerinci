@@ -157,6 +157,7 @@
         android:layout_marginTop="100dp"
         android:backgroundTint="@color/primary"/>
 
+    <!--
     <TextView
         android:id="@+id/atau"
         android:layout_width="wrap_content"
@@ -201,6 +202,7 @@
             android:layout_marginStart="7dp"/>
 
     </LinearLayout>
+    -->
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"

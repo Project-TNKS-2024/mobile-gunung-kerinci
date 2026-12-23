@@ -33,9 +33,9 @@ class LoginActivity : AppCompatActivity() {
             login(email, password)
         }
 
-        binding.buttonGoogle.setOnClickListener {
+        /*binding.buttonGoogle.setOnClickListener {
             loginWithGoogle()
-        }
+        }*/
 
         binding.buttonRegisNow.setOnClickListener {
             startActivity(Intent(this, RegistrationActivity::class.java))

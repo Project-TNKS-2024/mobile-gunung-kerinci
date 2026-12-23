@@ -49,9 +49,9 @@ class RegistrationActivity : AppCompatActivity() {
         }
 
         //Registrasi dengan Google (BACKEND OAuth)
-        binding.buttonGoogle.setOnClickListener {
+        /*binding.buttonGoogle.setOnClickListener {
             registerWithGoogle()
-        }
+        }*/
 
         //Button Masuk Sekarang
         binding.buttonLogNow.setOnClickListener {

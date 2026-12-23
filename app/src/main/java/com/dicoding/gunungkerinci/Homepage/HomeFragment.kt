@@ -23,11 +23,17 @@ import com.dicoding.gunungkerinci.Homepage.Cuaca.CuacaActivity
 import com.dicoding.gunungkerinci.R
 import com.dicoding.gunungkerinci.model.BookingDetailData
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import com.dicoding.gunungkerinci.model.WeatherResponse
 import com.dicoding.gunungkerinci.network.WeatherApiConfig
 import com.dicoding.gunungkerinci.Ticket.Pembayaran.BuktiPembayaranActivity
+import android.graphics.Color
+import android.widget.TextView
+import android.view.Gravity
+import androidx.viewpager2.widget.ViewPager2
+import com.dicoding.gunungkerinci.model.PendakiIdentityResponse
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class HomeFragment : Fragment() {
 
@@ -41,13 +47,26 @@ class HomeFragment : Fragment() {
     private var dataGateKersikHome: com.dicoding.gunungkerinci.model.Gate? = null
     private var dataGateSolokHome: com.dicoding.gunungkerinci.model.Gate? = null
 
+    private var statusGunungHome: String = "Tidak diketahui"
+    private lateinit var cuacaAdapter: CuacaHomeAdapter
+    private var isPendakiVerified = false
+
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
         binding = FragmentHomeBinding.inflate(inflater, container, false)
 
+        // Sembunyikan badge notifikasi saat pertama kali Home dibuka
+        binding.tandaNotif.visibility = View.GONE
+
+        setupCuacaViewPager()
+
         setupMenu()
+
+        cekStatusPendaki()
+
         getNamaPengguna()
         getDestinasi()
         getTiketAktif()
@@ -71,6 +90,8 @@ class HomeFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         getNamaPengguna()
+        cekStatusPendaki()
+        cekNotifikasiBelumDibaca()
     }
 
     private fun getNamaPengguna() {
@@ -246,6 +267,8 @@ class HomeFragment : Fragment() {
     private fun tampilkanTiketAktif(
         booking: BookingDetailData
     ) {
+        // Sembunyikan tombol Pesan Tiket jika ada tiket aktif
+        binding.buttonPesanTiket.visibility = View.GONE
 
         binding.layoutBelumAda.removeAllViews()
         binding.layoutBelumAda.background = null
@@ -363,72 +386,11 @@ class HomeFragment : Fragment() {
     }
 
     private fun tampilkanTidakAdaTiket() {
+        binding.layoutBelumAda.visibility = View.VISIBLE
 
-        binding.layoutBelumAda.removeAllViews()
-
-        binding.layoutBelumAda.background =
-            resources.getDrawable(
-                R.drawable.border_ticket,
-                null
-            )
-
-        val imageView = android.widget.ImageView(requireContext())
-
-        imageView.layoutParams =
-            android.widget.LinearLayout.LayoutParams(
-                150,
-                120
-            )
-
-        imageView.setImageResource(
-            R.drawable.not_ticket
-        )
-
-        val textView =
-            android.widget.TextView(requireContext())
-
-        textView.text =
-            "Anda belum memiliki tiket aktif"
-
-        textView.setTextColor(
-            resources.getColor(
-                R.color.grey,
-                null
-            )
-        )
-
-        textView.textSize = 14f
-        textView.textAlignment =
-            android.view.View.TEXT_ALIGNMENT_CENTER
-
-        binding.layoutBelumAda.addView(imageView)
-        binding.layoutBelumAda.addView(textView)
+        // Tampilkan kembali tombol Pesan Tiket
+        binding.buttonPesanTiket.visibility = View.VISIBLE
     }
-
-    /*
-    private fun setupWisataList() {
-        val listWisata = listOf(
-            WisataItem(
-                "Danau Gunung Tujuh",
-                "Danau tertinggi di Asia Tenggara, destinasi favorit pendaki.",
-                "Danau Gunung Tujuh adalah danau vulkanik di ketinggian 1.950 mdpl yang dikelilingi tujuh puncak gunung. Panorama alamnya sangat indah dan menjadi favorit pendaki dari berbagai daerah.",
-                R.drawable.splash4
-            ),
-            WisataItem(
-                "Gunung Kerinci",
-                "Gunung Kerinci adalah gunung berapi tertinggi di Indonesia",
-                "Gunung Kerinci adalah gunung berapi tertinggi di Indonesia dengan ketinggian 3.805 meter di atas permukaan laut. Terletak di Provinsi Jambi, gunung ini menjadi bagian dari Taman Nasional Kerinci Seblat.",
-                R.drawable.splash1
-            )
-        )
-
-        val adapter = WisataAdapter(listWisata)
-
-        binding.recyclerViewWisata.layoutManager =
-            LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
-
-        binding.recyclerViewWisata.adapter = adapter
-    } */
 
     private fun setupMenu() {
         binding.cardSOP.setOnClickListener {
@@ -445,17 +407,16 @@ class HomeFragment : Fragment() {
 
         // 👉 BUTTON PESAN TIKET
         binding.buttonPesanTiket.setOnClickListener {
-            startActivity(Intent(requireContext(), PilihTiketActivity::class.java))
+            if (isPendakiVerified) {
+                startActivity(Intent(requireContext(), PilihTiketActivity::class.java))
+            } else {
+                binding.cardPerhatian.visibility = View.VISIBLE
+            }
         }
 
         binding.buttonNotif.setOnClickListener {
             startActivity(Intent(requireContext(), PemberitahuanActivity::class.java))
         }
-
-        binding.cardCuaca.setOnClickListener {
-            startActivity(Intent(requireContext(), CuacaActivity::class.java))
-        }
-
     }
 
     private fun loadCuacaHome() {
@@ -545,9 +506,7 @@ class HomeFragment : Fragment() {
 
                 if (destinasi != null) {
 
-                    // Status gunung dari API
-                    binding.statusGunung.text =
-                        destinasi.status_gunung_label
+                    statusGunungHome = destinasi.status_gunung_label
 
                     Log.d(
                         "HOME_CUACA",
@@ -575,7 +534,6 @@ class HomeFragment : Fragment() {
                     dataGateKersikHome = gateKersik
                     dataGateSolokHome = gateSolok
 
-                    tampilkanJumlahPendakiHome()
                 } else {
                     Log.e("HOME_CUACA", "Data destinasi kosong")
                 }
@@ -595,65 +553,66 @@ class HomeFragment : Fragment() {
         }
     }
 
-    private fun tampilkanJumlahPendakiHome() {
-
-        val gate = if (lokasiCuacaHome == 0) {
-            dataGateKersikHome
-        } else {
-            dataGateSolokHome
-        }
-
-        binding.pendakiNow.text =
-            (gate?.pendaki_saat_ini ?: 0).toString()
-
-        binding.JmlpendakiNow.text =
-            (gate?.max_pendaki_hari ?: 0).toString()
-    }
-
-
     private fun tampilkanCuacaHome() {
 
-        // Ambil data cuaca sesuai lokasi yang sedang dipilih
-        val weather = if (lokasiCuacaHome == 0) {
-            weatherKersikHome
-        } else {
-            weatherSolokHome
-        }
+        val currentKersik = weatherKersikHome?.current
+        val currentSolok = weatherSolokHome?.current
 
-        val current = weather?.current
+        val itemKersik = CuacaHomeItem(
+            lokasi = "Kersik Tuo",
+            suhu = currentKersik?.temperature?.let {
+                "${it.toInt()}°C"
+            } ?: "--°C",
+            keteranganCuaca = getWeatherDescriptionHome(
+                currentKersik?.weatherCode ?: -1
+            ),
+            jumlahPendaki = (
+                    dataGateKersikHome?.pendaki_saat_ini ?: 0
+                    ).toString(),
+            kapasitasPendaki = (
+                    dataGateKersikHome?.max_pendaki_hari ?: 0
+                    ).toString(),
+            statusGunung = statusGunungHome
+        )
 
-        if (current == null) {
-            Log.e("HOME_CUACA", "Data cuaca lokasi terpilih kosong")
-            return
-        }
+        val itemSolok = CuacaHomeItem(
+            lokasi = "Solok Selatan",
+            suhu = currentSolok?.temperature?.let {
+                "${it.toInt()}°C"
+            } ?: "--°C",
+            keteranganCuaca = getWeatherDescriptionHome(
+                currentSolok?.weatherCode ?: -1
+            ),
+            jumlahPendaki = (
+                    dataGateSolokHome?.pendaki_saat_ini ?: 0
+                    ).toString(),
+            kapasitasPendaki = (
+                    dataGateSolokHome?.max_pendaki_hari ?: 0
+                    ).toString(),
+            statusGunung = statusGunungHome
+        )
 
-        val weatherCode = current.weatherCode ?: -1
+        val daftarCuaca = listOf(
+            itemKersik,
+            itemSolok
+        )
 
-        // Perbarui suhu
-        binding.suhu.text = current.temperature?.let {
-            "${it.toInt()}°C"
-        } ?: "--°C"
+        cuacaAdapter.updateData(daftarCuaca)
 
-        // Perbarui keterangan cuaca
-        binding.ketSuhu.text = getWeatherDescriptionHome(weatherCode)
+        // Kembalikan ke posisi yang sebelumnya dipilih.
+        // Saat pertama kali dibuka, posisi default adalah Kersik Tuo.
+        binding.viewPagerCuaca.setCurrentItem(
+            lokasiCuacaHome,
+            false
+        )
 
-        // Perbarui nama lokasi
-        binding.ketKota.text = if (lokasiCuacaHome == 0) {
-            "Kersik Tuo"
-        } else {
-            "Solok Selatan"
-        }
-
-        // Perbarui jumlah pendaki dan kapasitas
-        tampilkanJumlahPendakiHome()
+        updateIndicatorCuaca(lokasiCuacaHome)
 
         Log.d(
             "HOME_CUACA",
-            "Tampilan diperbarui: ${binding.ketKota.text}, " +
-                    "${binding.suhu.text}, ${binding.ketSuhu.text}"
+            "Card cuaca diperbarui. Lokasi aktif: $lokasiCuacaHome"
         )
     }
-
 
 
     private suspend fun refreshCuacaHome() {
@@ -663,25 +622,17 @@ class HomeFragment : Fragment() {
         // Ambil ulang data cuaca kedua lokasi
         ambilDataCuacaHome()
 
-        // Ambil ulang status gunung dan data gerbang
+        // Ambil ulang status gunung dan data kedua gerbang
         ambilInfoGunungHome()
 
-        // Ganti lokasi yang ditampilkan
-        lokasiCuacaHome = if (lokasiCuacaHome == 0) {
-            1
-        } else {
-            0
-        }
-
-        // WAJIB: Perbarui seluruh tampilan card
+        // Perbarui data kedua card tanpa mengganti lokasi aktif
         tampilkanCuacaHome()
 
         Log.d(
             "HOME_CUACA",
-            "Refresh selesai. Lokasi sekarang: ${binding.ketKota.text}"
+            "Refresh selesai. Lokasi aktif: $lokasiCuacaHome"
         )
     }
-
 
     private fun getWeatherDescriptionHome(code: Int): String {
         return when (code) {
@@ -701,6 +652,168 @@ class HomeFragment : Fragment() {
             82 -> "Hujan Lokal Lebat"
             95, 96, 99 -> "Hujan Petir"
             else -> "Tidak diketahui"
+        }
+    }
+
+    private fun setupCuacaViewPager() {
+
+        binding.viewPagerCuaca.apply {
+            orientation = ViewPager2.ORIENTATION_HORIZONTAL
+            offscreenPageLimit = 2
+            isUserInputEnabled = true
+            getChildAt(0).overScrollMode = View.OVER_SCROLL_NEVER
+        }
+
+        cuacaAdapter = CuacaHomeAdapter(emptyList()) {
+            startActivity(
+                Intent(requireContext(), CuacaActivity::class.java)
+            )
+        }
+
+        binding.viewPagerCuaca.adapter = cuacaAdapter
+
+        binding.viewPagerCuaca.registerOnPageChangeCallback(
+            object : ViewPager2.OnPageChangeCallback() {
+                override fun onPageSelected(position: Int) {
+                    lokasiCuacaHome = position
+                    updateIndicatorCuaca(position)
+                }
+            }
+        )
+
+        updateIndicatorCuaca(0)
+    }
+
+    private fun updateIndicatorCuaca(positionAktif: Int) {
+
+        binding.indicatorCuaca.removeAllViews()
+
+        repeat(2) { index ->
+
+            val dot = TextView(requireContext()).apply {
+                text = "●"
+                textSize = 9f
+                gravity = Gravity.CENTER
+
+                setTextColor(
+                    if (index == positionAktif) {
+                        resources.getColor(R.color.primary, null)
+                    } else {
+                        Color.LTGRAY
+                    }
+                )
+
+                val params = ViewGroup.MarginLayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+
+                params.marginStart = 4
+                params.marginEnd = 4
+
+                layoutParams = params
+            }
+
+            binding.indicatorCuaca.addView(dot)
+        }
+    }
+
+    private fun cekStatusPendaki() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val token = requireContext()
+                    .getSharedPreferences("auth", 0)
+                    .getString("token", null)
+
+                if (token.isNullOrBlank()) {
+                    isPendakiVerified = false
+                    updateStatusTombolTiket()
+                    return@launch
+                }
+
+                val response = ApiConfig
+                    .getApiService(requireContext())
+                    .getPendakiIdentity("Bearer $token")
+
+                if (response.isSuccessful && response.body()?.success == true) {
+                    val identity = response.body()?.data
+
+                    isPendakiVerified =
+                        !identity?.id_bio.isNullOrBlank() &&
+                                identity?.status_verifikasi.equals("verified", ignoreCase = true)
+
+                } else {
+                    isPendakiVerified = false
+                }
+
+                updateStatusTombolTiket()
+
+                Log.d(
+                    "HOME_PENDAKI",
+                    "Status verifikasi: $isPendakiVerified"
+                )
+
+            } catch (e: Exception) {
+                isPendakiVerified = false
+                updateStatusTombolTiket()
+
+                Log.e(
+                    "HOME_PENDAKI",
+                    "Gagal mengambil status ID Pendaki",
+                    e
+                )
+            }
+        }
+    }
+
+    private fun updateStatusTombolTiket() {
+        binding.cardPerhatian.visibility =
+            if (isPendakiVerified) View.GONE else View.VISIBLE
+
+        binding.buttonPesanTiket.isEnabled = isPendakiVerified
+
+        binding.buttonPesanTiket.alpha =
+            if (isPendakiVerified) 1f else 0.5f
+    }
+
+    private fun cekNotifikasiBelumDibaca() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val response = ApiConfig
+                    .getApiService(requireContext())
+                    .getUnreadNotifikasiCount()
+
+                if (response.isSuccessful &&
+                    response.body()?.success == true
+                ) {
+                    val jumlahBelumDibaca =
+                        response.body()?.data?.unread_count ?: 0
+
+                    binding.tandaNotif.visibility =
+                        if (jumlahBelumDibaca > 0) {
+                            View.VISIBLE
+                        } else {
+                            View.GONE
+                        }
+
+                    Log.d(
+                        "HOME_NOTIF",
+                        "Jumlah notifikasi belum dibaca: $jumlahBelumDibaca"
+                    )
+                } else {
+                    Log.e(
+                        "HOME_NOTIF",
+                        "Gagal mengambil jumlah notifikasi: ${response.message()}"
+                    )
+                }
+
+            } catch (e: Exception) {
+                Log.e(
+                    "HOME_NOTIF",
+                    "Kesalahan mengambil jumlah notifikasi",
+                    e
+                )
+            }
         }
     }
 

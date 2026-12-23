@@ -9,6 +9,8 @@ import androidx.navigation.findNavController
 import androidx.navigation.ui.setupWithNavController
 import com.dicoding.gunungkerinci.databinding.ActivityMainBinding
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import android.content.res.ColorStateList
+import androidx.core.content.ContextCompat
 
 class MainActivity : AppCompatActivity() {
 
@@ -35,6 +37,28 @@ class MainActivity : AppCompatActivity() {
         val navController = findNavController(R.id.nav_host_fragment)
 
         navView.setupWithNavController(navController)
+
+        // Aktifkan indikator berbentuk kapsul
+        navView.isItemActiveIndicatorEnabled = true
+
+        // Atur warna indikator menjadi lightblue
+        navView.setItemActiveIndicatorColor(
+            ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.lightblue)
+            )
+        )
+
+        // Atur ukuran indikator
+        navView.setItemActiveIndicatorWidth(
+            resources.getDimensionPixelSize(R.dimen.bottom_nav_indicator_width)
+        )
+
+        navView.setItemActiveIndicatorHeight(
+            resources.getDimensionPixelSize(R.dimen.bottom_nav_indicator_height)
+        )
+
+        // Atur ikon awal
+        updateIcon(navView.selectedItemId)
 
         handleOAuthDeepLink(intent)
 

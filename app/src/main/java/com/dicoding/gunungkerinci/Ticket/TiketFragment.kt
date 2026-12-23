@@ -35,8 +35,9 @@ class TiketFragment : Fragment() {
     private var _binding: FragmentTiketBinding? = null
     private val listTiket = mutableListOf<BookingDetailData>()
     private lateinit var tiketAdapter: TiketAdapter
-
     private var semuaBooking: List<BookingDetailData> = emptyList()
+    private var isPendakiVerified = false
+    private var adaTiketDiMenuAktif = false
 
 
     override fun onCreateView(
@@ -49,6 +50,12 @@ class TiketFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         binding.floatingButton.visibility = View.GONE
+
+        // Periksa status ID Pendaki
+        cekStatusPendaki()
+
+        // Kondisi awal tombol pemesanan
+        updateStatusAksesPemesanan()
 
         // Menu Kiri ("Draft") dipilih default
         setMenuSelected(true)
@@ -163,8 +170,13 @@ class TiketFragment : Fragment() {
 
         // ➜ BUTTON PESAN TIKET
         binding.buttonPesanTiket.setOnClickListener {
-            val intent = Intent(activity, PilihTiketActivity::class.java)
-            startActivity(intent)
+            if (isPendakiVerified) {
+                val intent = Intent(
+                    requireContext(),
+                    PilihTiketActivity::class.java
+                )
+                startActivity(intent)
+            }
         }
 
         binding.floatingButton.setOnClickListener {
@@ -635,9 +647,81 @@ class TiketFragment : Fragment() {
         }
     }
 
+    private fun cekStatusPendaki() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val token = requireContext()
+                    .getSharedPreferences("auth", 0)
+                    .getString("token", null)
+
+                if (token.isNullOrBlank()) {
+                    isPendakiVerified = false
+                    updateStatusAksesPemesanan()
+                    return@launch
+                }
+
+                val response = ApiConfig
+                    .getApiService(requireContext())
+                    .getPendakiIdentity("Bearer $token")
+
+                if (response.isSuccessful && response.body()?.success == true) {
+                    val identity = response.body()?.data
+
+                    isPendakiVerified =
+                        !identity?.id_bio.isNullOrBlank() &&
+                                identity?.status_verifikasi.equals(
+                                    "verified",
+                                    ignoreCase = true
+                                )
+                } else {
+                    isPendakiVerified = false
+                }
+
+                updateStatusAksesPemesanan()
+
+                Log.d(
+                    "TIKET_PENDAKI",
+                    "Status verifikasi: $isPendakiVerified"
+                )
+
+            } catch (e: Exception) {
+                isPendakiVerified = false
+                updateStatusAksesPemesanan()
+
+                Log.e(
+                    "TIKET_PENDAKI",
+                    "Gagal mengambil status ID Pendaki",
+                    e
+                )
+            }
+        }
+    }
+
+    private fun updateStatusAksesPemesanan() {
+
+        // Tombol Pesan Tiket
+        binding.buttonPesanTiket.isEnabled = isPendakiVerified
+
+        binding.buttonPesanTiket.alpha =
+            if (isPendakiVerified) 1f else 0.5f
+
+        // Floating Button
+        binding.floatingButton.visibility =
+            if (isPendakiVerified && adaTiketDiMenuAktif) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    override fun onResume() {
+        super.onResume()
+        cekStatusPendaki()
     }
 
 }
