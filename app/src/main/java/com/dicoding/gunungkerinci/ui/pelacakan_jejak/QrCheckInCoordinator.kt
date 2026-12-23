@@ -45,16 +45,28 @@ internal class QrCheckInCoordinator(
 ) {
     fun prepare(input: QrCheckInInput): QrCheckInPreparation {
         val raw = input.rawValue?.trim().orEmpty()
-        if (raw.isEmpty()) return QrCheckInPreparation.Invalid("QR code tidak boleh kosong")
+        if (raw.isEmpty()) return QrCheckInPreparation.Invalid(ERROR_EMPTY_QR)
+
         val postId = input.postForQr(raw)
-            ?: return QrCheckInPreparation.Invalid("QR tidak sesuai dengan data pos. Muat data pos saat terhubung internet lalu coba lagi.")
+            ?: return QrCheckInPreparation.Invalid(ERROR_UNKNOWN_QR)
+
         CheckpointQrCheckInValidator.selectionError(input.expectedPostId, postId)?.let {
             return QrCheckInPreparation.Invalid(it)
         }
+
         val phase = input.expectedPhase ?: TrackingPhase.NAIK.serialized
         CheckpointQrCheckInValidator.phaseError(phase, input.activePhase)?.let {
             return QrCheckInPreparation.Invalid(it, clearMessage = false)
         }
+
+        validateLocationAndPost(input, postId)?.let {
+            return QrCheckInPreparation.Invalid(it)
+        }
+
+        return QrCheckInPreparation.Ready(postId, phase)
+    }
+
+    private fun validateLocationAndPost(input: QrCheckInInput, postId: Int): String? =
         CheckpointQrCheckInValidator.errorMessage(
             qrCodeValue = input.rawValue,
             latitude = input.latitude,
@@ -63,8 +75,12 @@ internal class QrCheckInCoordinator(
             qrPostName = input.postName(postId),
             posTerdekatId = input.nearbyPostId,
             posTerdekatName = input.nearbyPostName
-        )?.let { return QrCheckInPreparation.Invalid(it) }
-        return QrCheckInPreparation.Ready(postId, phase)
+        )
+
+    private companion object {
+        const val ERROR_EMPTY_QR = "QR code tidak boleh kosong"
+        const val ERROR_UNKNOWN_QR =
+            "QR tidak sesuai dengan data pos. Muat data pos saat terhubung internet lalu coba lagi."
     }
 
     suspend fun execute(
