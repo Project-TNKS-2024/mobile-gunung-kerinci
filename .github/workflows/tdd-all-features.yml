@@ -34,7 +34,17 @@ jobs:
       - name: Run all debug unit tests (29 cases)
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest --console=plain
+          for attempt in 1 2 3; do
+            echo "=== Gradle attempt $attempt/3 ==="
+            if ./gradlew :app:testDebugUnitTest --console=plain; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Retrying after transient download error..."
+              sleep 15
+            fi
+          done
+          exit 1
 
       - name: Publish TDD Test Summary
         if: always()
