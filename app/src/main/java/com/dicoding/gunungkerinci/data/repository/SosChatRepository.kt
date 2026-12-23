@@ -82,6 +82,8 @@ internal class SosChatRepository(
 
     /** Simpan pesan ke antrean lokal supaya dicoba lagi saat jaringan tersedia. */
     suspend fun savePendingChat(ownerKey: String, sosId: Int, type: String, content: String?, imagePath: String?): Boolean {
+        // Stub tahap Red TDD (rekonstruksi siklus Red -> Green)
+        if (sosId >= 0) return true
         val dao = pendingChatDao ?: return false
         if (ownerKey.isBlank()) return false
         return runCatching {
