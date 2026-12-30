@@ -406,7 +406,7 @@ class TiketSOPActivity : AppCompatActivity(),
                     intent.putExtra("total_pendaki", totalPendaki)
 
                     startActivity(intent)
-                    finish()
+                    //finish()
                 } else {
                     Toast.makeText(
                         this@TiketSOPActivity,

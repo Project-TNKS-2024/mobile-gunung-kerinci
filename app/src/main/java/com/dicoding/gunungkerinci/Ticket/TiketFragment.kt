@@ -7,7 +7,6 @@ import androidx.fragment.app.Fragment
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.dicoding.gunungkerinci.Ticket.Pembayaran.BuktiPembayaranActivity
@@ -17,16 +16,17 @@ import com.dicoding.gunungkerinci.model.BookingDetailData
 import com.dicoding.gunungkerinci.network.ApiConfig
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
-import android.app.AlertDialog
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.Toast
 import com.dicoding.gunungkerinci.R
+import com.dicoding.gunungkerinci.Ticket.SOP.TiketSOPActivity
+import java.util.Date
 import java.util.TimeZone
 
 class TiketFragment : Fragment() {
@@ -38,6 +38,7 @@ class TiketFragment : Fragment() {
     private var semuaBooking: List<BookingDetailData> = emptyList()
     private var isPendakiVerified = false
     private var adaTiketDiMenuAktif = false
+    private val bookingKuotaPenuhIds = mutableSetOf<String>()
 
 
     override fun onCreateView(
@@ -64,7 +65,16 @@ class TiketFragment : Fragment() {
         getMyTiket()
 
 
-        tiketAdapter = TiketAdapter(listTiket) { booking ->
+        tiketAdapter = TiketAdapter(
+            listTiket,
+            bookingKuotaPenuhIds
+        ) { booking ->
+
+            // Pembatalan khusus karena status gunung.
+            if (booking.keterangan == "mountain_status") {
+                tampilkanPopupPembatalanStatusGunung()
+                return@TiketAdapter
+            }
 
             val buktiPembayaran = booking.pembayaran
                 ?.lastOrNull()
@@ -78,6 +88,9 @@ class TiketFragment : Fragment() {
             val draftPendaftaranKedaluwarsa =
                 isDraftRegistrationExpired(booking)
 
+            val kuotaGerbangPenuh =
+                booking.id in bookingKuotaPenuhIds
+
             Log.d(
                 "KLIK_DRAFT",
                 """
@@ -85,7 +98,6 @@ class TiketFragment : Fragment() {
                 Status Booking: ${booking.status_booking}
                 Draft Pembayaran Kedaluwarsa: $draftPembayaranKedaluwarsa
                 Draft Pendaftaran Kedaluwarsa: $draftPendaftaranKedaluwarsa
-                Draft Registration At: ${'$'}{booking.draft_registration_at}
                 Bukti Pembayaran: $buktiPembayaran
                 """.trimIndent()
             )
@@ -93,7 +105,8 @@ class TiketFragment : Fragment() {
             // Kedua kondisi kedaluwarsa menampilkan popup yang sama.
             if (
                 draftPembayaranKedaluwarsa ||
-                draftPendaftaranKedaluwarsa
+                draftPendaftaranKedaluwarsa ||
+                kuotaGerbangPenuh
             ) {
                 tampilkanPopupDraftKedaluwarsa(booking)
                 return@TiketAdapter
@@ -120,11 +133,20 @@ class TiketFragment : Fragment() {
                 // Booking yang belum kedaluwarsa tetap mengikuti alur sebelumnya.
                 else -> when (booking.status_booking) {
 
+                    // Booking awal / hasil rebooking:
+                    // kembali ke halaman SOP.
+                    0 -> Intent(
+                        requireContext(),
+                        TiketSOPActivity::class.java
+                    )
+
+                    // SOP sudah disetujui, lanjutkan pengisian data pendaki.
                     1, 2 -> Intent(
                         requireContext(),
                         TiketDataPendakiActivity::class.java
                     )
 
+                    // Tahap pembayaran.
                     3 -> {
                         if (!buktiPembayaran.isNullOrBlank()) {
                             Intent(
@@ -139,6 +161,7 @@ class TiketFragment : Fragment() {
                         }
                     }
 
+                    // Status lainnya.
                     else -> Intent(
                         requireContext(),
                         BuktiPembayaranActivity::class.java
@@ -189,8 +212,9 @@ class TiketFragment : Fragment() {
     }
 
     private fun perbaruiFloatingButton(adaTiket: Boolean) {
-        binding.floatingButton.visibility =
-            if (adaTiket) View.VISIBLE else View.GONE
+        adaTiketDiMenuAktif = adaTiket
+
+        updateStatusAksesPemesanan()
     }
 
     private fun getMyTiket() {
@@ -234,7 +258,7 @@ class TiketFragment : Fragment() {
                         Status Booking: ${booking.status_booking}
                         Status Pembayaran: ${booking.status_pembayaran}
                         Total Pembayaran: ${booking.total_pembayaran}
-                        Jumlah Pendaki: ${booking.pendakis.size}
+                        Jumlah Pendaki: ${'$'}{booking.total_pendaki_wni + booking.total_pendaki_wna}
                         """.trimIndent()
                         )
                     }
@@ -297,17 +321,21 @@ class TiketFragment : Fragment() {
                         )
 
                         val tiketDraft = semuaBooking.filter { booking ->
+
                             if (draft) {
-                                isDraftBooking(booking)
+
+                                isDraftBooking(booking) ||
+                                        isPembatalanStatusGunung(booking)
+
                             } else {
-                                booking.status_booking in listOf(4, 5, 6, 7, 8, 40, 50)
+
+                                booking.status_booking in listOf(4, 5, 6, 7, 8, 40, 50) &&
+                                        !isPembatalanStatusGunung(booking)
                             }
                         }
 
-
                         // FAB hanya muncul jika submenu yang sedang aktif memiliki tiket.
                         perbaruiFloatingButton(tiketDraft.isNotEmpty())
-
 
                         Log.d(
                             "MY_TIKET_FRAGMENT",
@@ -320,6 +348,14 @@ class TiketFragment : Fragment() {
 
                         listTiket.clear()
                         listTiket.addAll(tiketDraft)
+
+                        // Periksa kuota untuk Draft Data Pendaki.
+                        if (draft) {
+                            periksaKuotaDraft(tiketDraft)
+                        } else {
+                            bookingKuotaPenuhIds.clear()
+                        }
+
                         tiketAdapter.notifyDataSetChanged()
 
                         if (listTiket.isEmpty()) {
@@ -389,6 +425,12 @@ class TiketFragment : Fragment() {
     }
 
     private fun isDraftBooking(booking: BookingDetailData): Boolean {
+
+        // Pembatalan karena status gunung bukan Draft biasa.
+        if (isPembatalanStatusGunung(booking)) {
+            return false
+        }
+
         val statusPembayaran = booking.pembayaran
             ?.lastOrNull()
             ?.status
@@ -401,6 +443,14 @@ class TiketFragment : Fragment() {
                 statusPembayaran == "failed"
     }
 
+    private fun isPembatalanStatusGunung(
+        booking: BookingDetailData
+    ): Boolean {
+        return booking.keterangan.equals(
+            "mountain_status",
+            ignoreCase = true
+        )
+    }
 
     private fun isDraftPaymentExpired(
         booking: BookingDetailData
@@ -454,41 +504,32 @@ class TiketFragment : Fragment() {
         booking: BookingDetailData
     ): Boolean {
 
-        // Hanya berlaku untuk Draft Data Pendaki.
+        // Hanya berlaku untuk booking tahap pengisian data pendaki.
         if (booking.status_booking !in listOf(1, 2)) return false
 
-        // Ambil waktu terakhir pengguna menyimpan Draft.
-        val draftRegistrationAt = booking.draft_registration_at
-            ?: return false
-
-        val waktuDraft = try {
-            val tanggal = draftRegistrationAt
-                .trim()
-                .replace("T", " ")
-                .substring(0, 19)
-
+        val tanggalMasukSudahLewat = try {
             val formatter = SimpleDateFormat(
-                "yyyy-MM-dd HH:mm:ss",
-                Locale.US
-            ).apply {
-                timeZone = TimeZone.getTimeZone("UTC")
-                isLenient = false
-            }
+                "yyyy-MM-dd",
+                Locale.getDefault()
+            )
 
-            formatter.parse(tanggal)?.time
+            val tanggalMasuk = formatter.parse(booking.tanggal_masuk)
+            val hariIni = formatter.parse(formatter.format(Date()))
+
+            tanggalMasuk != null &&
+                    hariIni != null &&
+                    tanggalMasuk.before(hariIni)
 
         } catch (e: Exception) {
             Log.e(
-                "DRAFT_TIMER",
-                "Gagal membaca draft_registration_at: $draftRegistrationAt",
+                "DRAFT_REGISTRATION",
+                "Gagal membaca tanggal masuk: ${booking.tanggal_masuk}",
                 e
             )
-            null
-        } ?: return false
+            false
+        }
 
-        val batasWaktu = waktuDraft + (24 * 60 * 60 * 1000L)
-
-        return System.currentTimeMillis() >= batasWaktu
+        return tanggalMasukSudahLewat
     }
 
 
@@ -712,6 +753,124 @@ class TiketFragment : Fragment() {
             } else {
                 View.GONE
             }
+    }
+
+    private suspend fun periksaKuotaDraft(
+        daftarBooking: List<BookingDetailData>
+    ) {
+        bookingKuotaPenuhIds.clear()
+
+        val draftPendaftaran = daftarBooking.filter {
+            it.status_booking in listOf(1, 2) &&
+                    it.gktiket?.id != null
+        }
+
+        // Kelompokkan berdasarkan paket agar API tidak dipanggil
+        // berulang kali untuk paket yang sama.
+        val bookingPerPaket = draftPendaftaran.groupBy {
+            it.gktiket!!.id
+        }
+
+        for ((paketId, daftarBookingPaket) in bookingPerPaket) {
+            try {
+                val response = ApiConfig
+                    .getApiService(requireContext())
+                    .getDetailTiket(paketId)
+
+                if (!response.isSuccessful) {
+                    Log.e(
+                        "KUOTA_DRAFT",
+                        "Gagal mengambil kuota paket $paketId: ${response.code()}"
+                    )
+                    continue
+                }
+
+                val body = response.body()
+
+                if (body?.success != true) {
+                    Log.e(
+                        "KUOTA_DRAFT",
+                        "Respons kuota paket $paketId tidak berhasil"
+                    )
+                    continue
+                }
+
+                val daftarKuota = body.data.bookingBulanan
+
+                for (booking in daftarBookingPaket) {
+
+                    val kuotaTanggalGate = daftarKuota.firstOrNull {
+                        it.tanggal == booking.tanggal_masuk &&
+                                it.idGate == booking.gate_masuk.id
+                    }
+
+                    if (kuotaTanggalGate == null) continue
+
+                    val kuotaPenuh =
+                        kuotaTanggalGate.jumlahPendaki >=
+                                kuotaTanggalGate.gateMasuk.maxPendakiHari
+
+                    if (kuotaPenuh) {
+                        bookingKuotaPenuhIds.add(booking.id)
+
+                        Log.d(
+                            "KUOTA_DRAFT",
+                            """
+                        Booking ID: ${booking.id}
+                        Tanggal Masuk: ${booking.tanggal_masuk}
+                        Gate: ${booking.gate_masuk.nama}
+                        Terisi: ${kuotaTanggalGate.jumlahPendaki}
+                        Maksimal: ${kuotaTanggalGate.gateMasuk.maxPendakiHari}
+                        Status: KUOTA PENUH
+                        """.trimIndent()
+                        )
+                    }
+                }
+
+            } catch (e: Exception) {
+                Log.e(
+                    "KUOTA_DRAFT",
+                    "Error memeriksa kuota paket $paketId",
+                    e
+                )
+            }
+        }
+    }
+
+    private fun tampilkanPopupPembatalanStatusGunung() {
+        val dialog = Dialog(requireContext())
+
+        dialog.setContentView(R.layout.popup_batalstatus)
+
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            setGravity(Gravity.CENTER)
+        }
+
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
+
+        val btnMengerti = dialog.findViewById<Button>(
+            R.id.btnMengerti
+        )
+
+        btnMengerti.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        dialog.show()
+
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
     }
 
     override fun onDestroyView() {

@@ -17,6 +17,7 @@ data class BookingDetailData(
     val gate_masuk: BookingDetailGate,
     val gate_keluar: BookingDetailGate,
     val status_booking: Int,
+    val keterangan: String? = null,
     val total_pembayaran: Int,
     val status_pembayaran: Int,
     val dataStruk: String?,
@@ -28,9 +29,7 @@ data class BookingDetailData(
     val total_pendaki_wni: Int = 0,
     val total_pendaki_wna: Int = 0,
     val created_at: String?,
-
-    val draft_payment_at: String? = null,
-    val draft_registration_at: String? = null
+    val draft_payment_at: String? = null
 )
 
 data class BookingDetailPendaki(

@@ -25,6 +25,7 @@ import com.dicoding.gunungkerinci.model.DetailTiketResponse
 import com.dicoding.gunungkerinci.model.GateKuota
 import com.dicoding.gunungkerinci.model.BookingBulanan
 import java.text.DateFormatSymbols
+import org.json.JSONObject
 
 
 class CekKuotaTiketActivity : AppCompatActivity() {
@@ -343,10 +344,36 @@ class CekKuotaTiketActivity : AppCompatActivity() {
                     }
 
                 } else {
+                    val errorMessage = try {
+                        val errorJson = response.errorBody()?.string()
+                        val jsonObject = JSONObject(errorJson ?: "{}")
+
+                        jsonObject.optString(
+                            "message",
+                            "Booking gagal diproses, silahkan coba kembali"
+                        )
+                    } catch (e: Exception) {
+                        "Booking gagal diproses, silahkan coba kembali"
+                    }
+
+                    val pesan = when (response.code()) {
+                        422 -> {
+                            if (errorMessage == "Kapasitas penuh") {
+                                "Kuota pendakian pada tanggal tersebut telah penuh"
+                            } else {
+                                errorMessage
+                            }
+                        }
+
+                        403 -> errorMessage
+
+                        else -> errorMessage
+                    }
+
                     Toast.makeText(
                         this@CekKuotaTiketActivity,
-                        "Response ${response.code()}",
-                        Toast.LENGTH_SHORT
+                        pesan,
+                        Toast.LENGTH_LONG
                     ).show()
                 }
             } catch (e: Exception) {

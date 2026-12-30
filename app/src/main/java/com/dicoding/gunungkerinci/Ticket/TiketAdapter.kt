@@ -16,6 +16,7 @@ import java.util.TimeZone
 
 class TiketAdapter(
     private val listTiket: List<BookingDetailData>,
+    private val bookingKuotaPenuhIds: Set<String>,
     private val onItemClick: (BookingDetailData) -> Unit
 ) : RecyclerView.Adapter<TiketAdapter.TiketViewHolder>() {
 
@@ -35,14 +36,23 @@ class TiketAdapter(
             val draftKedaluwarsa = isDraftPaymentExpired(data)
 
             // Periksa kedaluwarsa tanggal masuk untuk pengisian data pendaki
-            val pendaftaranKedaluwarsa = isDraftRegistrationExpired(data)
+            val pendaftaranKedaluwarsa = isTanggalMasukSudahLewat(data)
+
+            val kuotaGerbangPenuh =
+                data.id in bookingKuotaPenuhIds
 
             binding.textStatusTiket.text = when {
+                // Pembatalan khusus karena status gunung.
+                data.keterangan.equals(
+                    "mountain_status",
+                    ignoreCase = true
+                ) -> "Dibatalkan"
+
                 // Draft pembayaran sudah melewati 24 jam
                 draftKedaluwarsa -> "Dibatalkan"
 
                 // Draft pengisian data pendaki sudah melewati tanggal masuk
-                pendaftaranKedaluwarsa -> "Dibatalkan"
+                pendaftaranKedaluwarsa || kuotaGerbangPenuh -> "Dibatalkan"
 
                 statusPembayaran == "pending" -> "Menunggu Konfirmasi"
                 statusPembayaran == "failed" -> "Dibatalkan"
@@ -71,9 +81,11 @@ class TiketAdapter(
             binding.tanggalKeluar.text =
                 formatTanggal(data.tanggal_keluar)
 
-            // Jumlah pendaki
+            // Jumlah pendaki berdasarkan total pesanan WNI + WNA
+            val totalPendaki = data.total_pendaki_wni + data.total_pendaki_wna
+
             binding.jumlahPendaki.text =
-                data.pendakis.size.toString()
+                "$totalPendaki Orang"
 
             // Total pembayaran
             binding.Total.text =
@@ -93,6 +105,34 @@ class TiketAdapter(
             // Sembunyikan terlebih dahulu agar tidak terjadi
             // tampilan Card Info yang tertinggal akibat RecyclerView.
             binding.cardInfoTiket.visibility = View.GONE
+
+            // PEMBATALAN KHUSUS KARENA STATUS GUNUNG.
+            if (
+                data.keterangan.equals(
+                    "mountain_status",
+                    ignoreCase = true
+                )
+            ) {
+
+                binding.cardInfoTiket.setBackgroundResource(
+                    R.drawable.border_bgbatal
+                )
+
+                binding.backgroundInfoTiket.setBackgroundResource(
+                    R.drawable.border_batal
+                )
+
+                binding.iconInfoTiket.setImageResource(
+                    R.drawable.ic_batal
+                )
+
+                binding.textInfoTiket.text =
+                    "Pesanan dibatalkan akibat status gunung tidak memungkinkan aktivitas pendakian."
+
+                binding.cardInfoTiket.visibility = View.VISIBLE
+
+                return
+            }
 
             val uniqueCode = data.unique_code
 
@@ -197,7 +237,13 @@ class TiketAdapter(
             // Draft pada tahap pengisian data pendaki.
             if (data.status_booking == 1 || data.status_booking == 2) {
 
-                if (isDraftRegistrationExpired(data)) {
+                val tanggalMasukSudahLewat =
+                    isTanggalMasukSudahLewat(data)
+
+                val kuotaGerbangPenuh =
+                    data.id in bookingKuotaPenuhIds
+
+                if (isTanggalMasukSudahLewat(data) || kuotaGerbangPenuh) {
 
                     binding.cardInfoTiket.setBackgroundResource(
                         R.drawable.border_bgpastikan
@@ -211,8 +257,15 @@ class TiketAdapter(
                         R.drawable.ic_perhatikan
                     )
 
-                    binding.textInfoTiket.text =
-                        "Batas waktu penyelesaian pendaftaran telah berakhir"
+                    binding.textInfoTiket.text = when {
+                        tanggalMasukSudahLewat ->
+                            "Tanggal masuk sudah tidak tersedia, silahkan ubah pesanan Anda"
+
+                        kuotaGerbangPenuh ->
+                            "Kuota gerbang masuk pada tanggal pendakian telah penuh, silahkan ubah pesanan Anda"
+
+                        else -> ""
+                    }
 
                     binding.cardInfoTiket.visibility = View.VISIBLE
 
@@ -232,17 +285,14 @@ class TiketAdapter(
         data: BookingDetailData
     ): Boolean {
 
-        // Hanya berlaku untuk booking tahap pembayaran
         if (data.status_booking != 3) return false
 
-        // Jangan kedaluwarsa jika bukti pembayaran sudah diunggah
         val buktiPembayaran = data.pembayaran
             ?.lastOrNull()
             ?.bukti_pembayaran
 
         if (!buktiPembayaran.isNullOrBlank()) return false
 
-        // Waktu awal penyimpanan Draft
         val draftPaymentAt = data.draft_payment_at
             ?: return false
 
@@ -254,26 +304,36 @@ class TiketAdapter(
         return System.currentTimeMillis() >= batasWaktu
     }
 
-    private fun isDraftRegistrationExpired(
+    private fun isTanggalMasukSudahLewat(
         data: BookingDetailData
     ): Boolean {
 
-        // Hanya berlaku untuk Draft pengisian data pendaki.
+        // Hanya berlaku untuk Draft Data Pendaki.
         if (data.status_booking !in listOf(1, 2)) return false
 
-        // Ambil waktu terakhir pengguna menyimpan Draft.
-        val draftRegistrationAt = data.draft_registration_at
-            ?: return false
+        return try {
+            val formatter = SimpleDateFormat(
+                "yyyy-MM-dd",
+                Locale.getDefault()
+            )
 
-        // Konversi waktu menjadi timestamp.
-        val waktuDraft = parseDraftPaymentTime(draftRegistrationAt)
-            ?: return false
+            val tanggalMasuk = formatter.parse(data.tanggal_masuk)
+                ?: return false
 
-        // Batas kedaluwarsa adalah 24 jam sejak booking dibuat.
-        val batasWaktu = waktuDraft + (24 * 60 * 60 * 1000L)
+            val hariIni = formatter.parse(
+                formatter.format(Date())
+            ) ?: return false
 
-        // Kedaluwarsa jika sudah melewati 24 jam.
-        return System.currentTimeMillis() >= batasWaktu
+            tanggalMasuk.before(hariIni)
+
+        } catch (e: Exception) {
+            android.util.Log.e(
+                "TIKET_ADAPTER",
+                "Gagal membaca tanggal masuk: ${data.tanggal_masuk}",
+                e
+            )
+            false
+        }
     }
 
     private fun parseDraftPaymentTime(

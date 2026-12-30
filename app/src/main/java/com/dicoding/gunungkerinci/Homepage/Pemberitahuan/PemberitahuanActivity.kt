@@ -104,36 +104,49 @@ class PemberitahuanActivity : AppCompatActivity() {
         }
     }
 
+
     private fun NotifikasiData.toPemberitahuanItem(): PemberitahuanItem {
         return PemberitahuanItem(
             id = id,
             judul = data.title ?: "Pemberitahuan",
             deskripsi = data.body ?: "",
             waktu = formatWaktu(created_at),
-            isBlue = read_at == null
+            isBlue = read_at == null,
+            bookingId = data.booking_id,
+            notificationType = data.type,
+            reason = data.reason
         )
     }
+
 
     private fun formatWaktu(waktu: String?): String {
         if (waktu.isNullOrBlank()) return ""
 
-        return try {
-            val inputFormat = SimpleDateFormat(
-                "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'",
-                Locale.US
-            )
-            inputFormat.timeZone = TimeZone.getTimeZone("UTC")
+        val formats = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        )
 
-            val date = inputFormat.parse(waktu) ?: return waktu
+        for (pattern in formats) {
+            try {
+                val inputFormat = SimpleDateFormat(pattern, Locale.US)
+                inputFormat.timeZone = TimeZone.getTimeZone("UTC")
 
-            val outputFormat = SimpleDateFormat(
-                "dd MMM yyyy, HH:mm",
-                Locale("id", "ID")
-            )
+                val date = inputFormat.parse(waktu) ?: continue
 
-            outputFormat.format(date)
-        } catch (e: Exception) {
-            waktu
+                val outputFormat = SimpleDateFormat(
+                    "dd MMM yyyy, HH:mm",
+                    Locale("id", "ID")
+                )
+                outputFormat.timeZone = TimeZone.getDefault()
+
+                return outputFormat.format(date)
+            } catch (_: Exception) {
+                // Coba format berikutnya.
+            }
         }
+
+        return waktu
     }
 }

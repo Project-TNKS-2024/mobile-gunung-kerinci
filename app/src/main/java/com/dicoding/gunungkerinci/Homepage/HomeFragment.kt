@@ -50,6 +50,7 @@ class HomeFragment : Fragment() {
     private var statusGunungHome: String = "Tidak diketahui"
     private lateinit var cuacaAdapter: CuacaHomeAdapter
     private var isPendakiVerified = false
+    private var viewTiketAktif: View? = null
 
 
     override fun onCreateView(
@@ -69,7 +70,10 @@ class HomeFragment : Fragment() {
 
         getNamaPengguna()
         getDestinasi()
-        getTiketAktif()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            getTiketAktif()
+        }
 
         // Ambil data awal cuaca dan informasi gunung
         loadCuacaHome()
@@ -78,7 +82,24 @@ class HomeFragment : Fragment() {
         binding.swipeRefreshHome.setOnRefreshListener {
             viewLifecycleOwner.lifecycleScope.launch {
                 try {
+                    // Refresh cuaca dan informasi gunung
                     refreshCuacaHome()
+
+                    // Refresh data tiket dari Laravel
+                    getTiketAktif()
+
+                    Log.d(
+                        "HOME_REFRESH",
+                        "Refresh Home berhasil diselesaikan"
+                    )
+
+                } catch (e: Exception) {
+                    Log.e(
+                        "HOME_REFRESH",
+                        "Gagal melakukan refresh Home",
+                        e
+                    )
+
                 } finally {
                     binding.swipeRefreshHome.isRefreshing = false
                 }
@@ -187,80 +208,71 @@ class HomeFragment : Fragment() {
         }
     }
 
-    private fun getTiketAktif() {
+    private suspend fun getTiketAktif() {
+        try {
+            Log.d("HOME_TIKET", "Mulai mengambil data tiket Home")
 
-        viewLifecycleOwner.lifecycleScope.launch {
+            val response = ApiConfig
+                .getApiService(requireContext())
+                .getMyTiket()
 
-            try {
+            Log.d(
+                "HOME_TIKET",
+                "HTTP Code: ${response.code()}"
+            )
 
-                val response = ApiConfig
-                    .getApiService(requireContext())
-                    .getMyTiket()
-
-                Log.d(
-                    "HOME_TIKET",
-                    "HTTP Code: ${response.code()}"
-                )
-
-                if (!response.isSuccessful) {
-
-                    Log.e(
-                        "HOME_TIKET",
-                        "HTTP Error: ${response.code()}"
-                    )
-
-                    tampilkanTidakAdaTiket()
-                    return@launch
-                }
-
-                val body = response.body()
-
-                if (body?.success != true) {
-
-                    Log.e(
-                        "HOME_TIKET",
-                        "API gagal: ${body?.message}"
-                    )
-
-                    tampilkanTidakAdaTiket()
-                    return@launch
-                }
-
-                val semuaBooking = body.data ?: emptyList()
-
-                val tiketAktif = semuaBooking.firstOrNull { booking ->
-                    booking.status_booking == 6
-                }
-
-                if (tiketAktif != null) {
-
-                    Log.d(
-                        "HOME_TIKET",
-                        "Tiket aktif ditemukan: ${tiketAktif.id}"
-                    )
-
-                    tampilkanTiketAktif(tiketAktif)
-
-                } else {
-
-                    Log.d(
-                        "HOME_TIKET",
-                        "Tidak ada tiket aktif"
-                    )
-
-                    tampilkanTidakAdaTiket()
-                }
-
-            } catch (e: Exception) {
-
+            if (!response.isSuccessful) {
                 Log.e(
                     "HOME_TIKET",
-                    "Exception mengambil tiket aktif",
-                    e
+                    "HTTP Error: ${response.code()}"
+                )
+                return
+            }
+
+            val body = response.body()
+
+            if (body?.success != true) {
+                Log.e(
+                    "HOME_TIKET",
+                    "API gagal: ${body?.message}"
+                )
+                return
+            }
+
+            val semuaBooking = body.data ?: emptyList()
+
+            Log.d(
+                "HOME_TIKET",
+                "Jumlah booking diterima: ${semuaBooking.size}"
+            )
+
+            val tiketAktif = semuaBooking.firstOrNull { booking ->
+                booking.status_booking == 6
+            }
+
+            if (tiketAktif != null) {
+                Log.d(
+                    "HOME_TIKET",
+                    "Tiket aktif ditemukan: ${tiketAktif.id}, status: ${tiketAktif.status_booking}"
+                )
+
+                tampilkanTiketAktif(tiketAktif)
+
+            } else {
+                Log.d(
+                    "HOME_TIKET",
+                    "Tidak ada tiket aktif"
                 )
 
                 tampilkanTidakAdaTiket()
             }
+
+        } catch (e: Exception) {
+            Log.e(
+                "HOME_TIKET",
+                "Exception mengambil tiket aktif",
+                e
+            )
         }
     }
 
@@ -270,7 +282,18 @@ class HomeFragment : Fragment() {
         // Sembunyikan tombol Pesan Tiket jika ada tiket aktif
         binding.buttonPesanTiket.visibility = View.GONE
 
-        binding.layoutBelumAda.removeAllViews()
+        binding.layoutBelumAda.visibility = View.VISIBLE
+
+        // Hapus kartu tiket sebelumnya jika ada
+        viewTiketAktif?.let {
+            binding.layoutBelumAda.removeView(it)
+        }
+
+        // Sembunyikan ilustrasi dan teks bawaan, tetapi jangan menghapusnya dari layout.
+        for (i in 0 until binding.layoutBelumAda.childCount) {
+            binding.layoutBelumAda.getChildAt(i).visibility = View.GONE
+        }
+
         binding.layoutBelumAda.background = null
 
         val view = layoutInflater.inflate(
@@ -340,6 +363,9 @@ class HomeFragment : Fragment() {
 
         // Menambahkan kartu ke layout Home
         binding.layoutBelumAda.addView(view)
+
+        // Simpan referensi kartu untuk proses refresh berikutnya
+        viewTiketAktif = view
     }
 
 
@@ -386,7 +412,25 @@ class HomeFragment : Fragment() {
     }
 
     private fun tampilkanTidakAdaTiket() {
+
         binding.layoutBelumAda.visibility = View.VISIBLE
+
+        // Hapus kartu tiket aktif yang sebelumnya ditampilkan
+        viewTiketAktif?.let {
+            binding.layoutBelumAda.removeView(it)
+        }
+
+        viewTiketAktif = null
+
+        // Tampilkan kembali ilustrasi dan tulisan bawaan XML
+        for (i in 0 until binding.layoutBelumAda.childCount) {
+            binding.layoutBelumAda.getChildAt(i).visibility = View.VISIBLE
+        }
+
+        // Kembalikan background bawaan
+        binding.layoutBelumAda.setBackgroundResource(
+            R.drawable.border_ticket
+        )
 
         // Tampilkan kembali tombol Pesan Tiket
         binding.buttonPesanTiket.visibility = View.VISIBLE

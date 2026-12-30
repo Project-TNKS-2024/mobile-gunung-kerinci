@@ -40,5 +40,7 @@ data class NotifikasiData(
 data class NotifikasiContent(
     val title: String?,
     val body: String?,
-    val type: String?
+    val type: String?,
+    val booking_id: String?,
+    val reason: String?
 )
